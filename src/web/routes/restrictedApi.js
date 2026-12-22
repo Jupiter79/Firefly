@@ -215,11 +215,22 @@ module.exports = (client) => {
             color: color || '#5865F2',
             footer: footer || 'Firefly Bot',
         });
+        await client.loggerService.logEvent(
+            5,
+            `[Broadcast] ${res.locals.discord_id} saved preset "${row.name}" (${row.slug})`
+        );
         res.json({ status: 200, preset: row });
     });
 
     router.delete('/broadcast/presets/:id', requireRank(2), async (req, res) => {
-        const ok = await client.db.broadcastPresets.delete(Number(req.params.id));
+        const id = Number(req.params.id);
+        const ok = await client.db.broadcastPresets.delete(id);
+        if (ok) {
+            await client.loggerService.logEvent(
+                5,
+                `[Broadcast] ${res.locals.discord_id} deleted preset id=${id}`
+            );
+        }
         res.json({ status: ok ? 200 : 404 });
     });
 

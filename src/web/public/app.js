@@ -281,8 +281,12 @@ async function loadBroadcast() {
     api('/api/broadcast/history'),
     api('/api/broadcast/status'),
   ]);
+  const prevSlug = $('bcPreset').value;
   state.presets = presets;
   $('bcPreset').innerHTML = presets.map((p) => `<option value="${escapeHtml(p.slug)}">${escapeHtml(p.name)}</option>`).join('');
+  if (prevSlug && presets.some((p) => p.slug === prevSlug)) {
+    $('bcPreset').value = prevSlug;
+  }
   updatePreview();
 
   $('bcHistoryTable').innerHTML = history.map((h) => `
@@ -547,22 +551,76 @@ $('btnBcCancel').addEventListener('click', async () => {
 });
 
 $('btnBcSavePreset').addEventListener('click', async () => {
-  const name = prompt('Preset name:');
+  const name = prompt('New preset name:');
   if (!name) return;
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  await api('/api/broadcast/presets', {
-    method: 'POST',
-    body: JSON.stringify({
-      slug,
-      name,
-      title: $('bcTitle').value,
-      message: $('bcMessage').value,
-      color: $('bcColor').value,
-      footer: $('bcFooter').value,
-    }),
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!slug) return toast('Invalid preset name', true);
+  try {
+    await api('/api/broadcast/presets', {
+      method: 'POST',
+      body: JSON.stringify({
+        slug,
+        name: name.trim(),
+        title: $('bcTitle').value,
+        message: $('bcMessage').value,
+        color: $('bcColor').value,
+        footer: $('bcFooter').value,
+      }),
+    });
+    toast('Preset saved!');
+    await loadBroadcast();
+    $('bcPreset').value = slug;
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('btnBcUpdatePreset').addEventListener('click', async () => {
+  const slug = $('bcPreset').value;
+  const existing = state.presets.find((p) => p.slug === slug);
+  if (!existing) return toast('No preset selected', true);
+  const name = prompt('Preset name (keep or edit):', existing.name);
+  if (name === null) return;
+  if (!$('bcTitle').value.trim() || !$('bcMessage').value.trim()) {
+    return toast('Load or enter a title and message first', true);
+  }
+  try {
+    await api('/api/broadcast/presets', {
+      method: 'POST',
+      body: JSON.stringify({
+        slug: existing.slug,
+        name: name.trim() || existing.name,
+        title: $('bcTitle').value,
+        message: $('bcMessage').value,
+        color: $('bcColor').value,
+        footer: $('bcFooter').value,
+      }),
+    });
+    toast(`Preset "${name.trim() || existing.name}" updated!`);
+    await loadBroadcast();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$('btnBcDeletePreset').addEventListener('click', async () => {
+  const slug = $('bcPreset').value;
+  const existing = state.presets.find((p) => p.slug === slug);
+  if (!existing) return toast('No preset selected', true);
+  const ok = await confirmAction({
+    title: 'Delete Preset',
+    body: `Permanently delete preset <strong>${escapeHtml(existing.name)}</strong> (<code>${escapeHtml(existing.slug)}</code>)?`,
+    confirmLabel: 'Delete Preset',
+    danger: true,
   });
-  toast('Preset saved!');
-  loadBroadcast();
+  if (!ok) return;
+  try {
+    await api(`/api/broadcast/presets/${existing.id}`, { method: 'DELETE' });
+    toast(`Preset "${existing.name}" deleted.`);
+    await loadBroadcast();
+  } catch (err) {
+    toast(err.message, true);
+  }
 });
 
 $('btnClearLogs').addEventListener('click', () => ($('logTerminal').innerHTML = ''));

@@ -165,9 +165,11 @@
             <h3><i class="fa-solid fa-pen-to-square"></i> Broadcast Composer</h3>
             <div class="form-row">
               <label>Preset</label>
-              <div class="toolbar" style="margin-bottom:0;">
-                <select id="bcPreset" style="flex:1;"></select>
-                <button type="button" class="btn btn-ghost" id="btnBcLoadPreset"><i class="fa-solid fa-file-import"></i> Load Preset</button>
+              <div class="toolbar" style="margin-bottom:0;flex-wrap:wrap;">
+                <select id="bcPreset" style="flex:1;min-width:180px;"></select>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnBcLoadPreset" title="Load preset into composer"><i class="fa-solid fa-file-import"></i> Load</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnBcUpdatePreset" title="Overwrite selected preset with current composer content"><i class="fa-solid fa-pen"></i> Update</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnBcDeletePreset" title="Delete selected preset"><i class="fa-solid fa-trash"></i> Delete</button>
               </div>
             </div>
             <div class="form-row">
