@@ -11,6 +11,7 @@
     "commands:delete": "node scripts/delete_all_commands.js",
     "db:init": "node scripts/init_db.js",
     "db:import": "node scripts/import_mysql_backup.js",
+    "db:sync": "node scripts/sync_live_db.js",
     "test": "node tests/db.test.js",
     "test:live": "node tests/live.test.js"
   },
