@@ -221,6 +221,8 @@ async function run() {
         const dryJson = await dryRes.json();
         assert.equal(dryJson.broadcast.dryRun, true);
         assert.equal(dryJson.broadcast.devMessageSent, true);
+        assert.ok(dryJson.broadcast.delayMs >= 1000);
+        assert.ok(Array.isArray(dryJson.broadcast.recentFeed) && dryJson.broadcast.recentFeed.length > 0);
         assert.equal(dryJson.broadcast.total, client.guilds.cache.size);
         record('Broadcast preset + Dry-Run -> dev channel (0 guild messages sent)', true, `${dryJson.broadcast.total} guilds simulated`);
 

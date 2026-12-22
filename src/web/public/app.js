@@ -307,14 +307,52 @@ function applyPreset(slug) {
   updatePreview();
 }
 
+let bcPollTimer = null;
+
 function updateBroadcastProgress(st) {
   if (!st || (!st.running && !st.finishedAt)) return;
   $('bcProgressWrap').classList.remove('hidden');
   const pct = st.total > 0 ? Math.round((st.processed / st.total) * 100) : 0;
   $('bcProgressFill').style.width = `${pct}%`;
   const devInfo = st.dryRun ? ` | Dev Channel: ${st.devMessageSent ? 'Sent' : 'Failed'}` : '';
-  $('bcProgressText').textContent = `${st.dryRun ? '[DRY RUN] ' : ''}${st.processed}/${st.total} (${pct}%) — Sent: ${st.sent}, Failed: ${st.failed}, Skipped: ${st.skipped}${devInfo}`;
+  const etaInfo = st.running && st.etaSeconds > 0 ? ` | ETA ~${st.etaSeconds}s` : '';
+  const curInfo = st.running && st.currentGuild ? ` | Current: ${st.currentGuild}` : '';
+  const rlInfo = st.rateLimitWaits > 0 ? ` | 429 Waits: ${st.rateLimitWaits}` : '';
+  $('bcProgressText').textContent = `${st.dryRun ? '[DRY RUN] ' : ''}${st.processed}/${st.total} (${pct}%) — Sent: ${st.sent}, Failed: ${st.failed}, Skipped: ${st.skipped}${etaInfo}${curInfo}${rlInfo}${devInfo}`;
   $('btnBcCancel').classList.toggle('hidden', !st.running);
+
+  if (Array.isArray(st.recentFeed)) {
+    const feedEl = $('bcLiveFeed');
+    feedEl.innerHTML = st.recentFeed.map((item) => {
+      let icon = '<i class="fa-solid fa-circle-check" style="color:#3fb950"></i>';
+      if (item.status === 'failed') icon = '<i class="fa-solid fa-circle-xmark" style="color:#f85149"></i>';
+      else if (item.status === 'skipped') icon = '<i class="fa-solid fa-forward" style="color:#8b949e"></i>';
+      else if (item.status === 'rate_limited') icon = '<i class="fa-solid fa-hourglass-half" style="color:#d29922"></i>';
+      const t = new Date(item.time).toLocaleTimeString();
+      return `<div class="log-line"><span class="log-time">${t}</span>${icon} <strong>${escapeHtml(item.guild)}</strong> <span class="muted">(${escapeHtml(item.channel)})</span> — ${escapeHtml(item.detail)}</div>`;
+    }).join('');
+    feedEl.scrollTop = feedEl.scrollHeight;
+  }
+
+  if (st.running && !bcPollTimer) {
+    bcPollTimer = setInterval(async () => {
+      try {
+        const latest = await api('/api/broadcast/status');
+        updateBroadcastProgress(latest);
+        if (!latest.running) {
+          clearInterval(bcPollTimer);
+          bcPollTimer = null;
+          loadBroadcast();
+        }
+      } catch {
+        clearInterval(bcPollTimer);
+        bcPollTimer = null;
+      }
+    }, 1500);
+  } else if (!st.running && bcPollTimer) {
+    clearInterval(bcPollTimer);
+    bcPollTimer = null;
+  }
 }
 
 async function loadBansAndTeam() {

@@ -2,6 +2,13 @@
 
 const { ChannelType, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 
+const SAFE_DELAY_MS = 1200; // <= 0.83 req/s across distinct guilds, well below Discord limits
+const MAX_FEED_ITEMS = 30;
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function findDefaultTextChannel(guild) {
     const me = guild.members.me;
     if (!me) return null;
@@ -34,6 +41,8 @@ function createBroadcastService(client) {
         running: false,
         cancelled: false,
         dryRun: false,
+        devChannelId: null,
+        devMessageSent: false,
         targetMode: null,
         title: null,
         total: 0,
@@ -41,9 +50,21 @@ function createBroadcastService(client) {
         sent: 0,
         failed: 0,
         skipped: 0,
+        rateLimitWaits: 0,
+        currentGuild: null,
+        etaSeconds: 0,
+        delayMs: SAFE_DELAY_MS,
+        recentFeed: [],
         startedAt: null,
         finishedAt: null,
         lastError: null,
+    };
+
+    const pushFeed = (entry) => {
+        state.recentFeed.push({ ...entry, time: new Date().toISOString() });
+        if (state.recentFeed.length > MAX_FEED_ITEMS) {
+            state.recentFeed.shift();
+        }
     };
 
     const emitProgress = () => {
@@ -51,6 +72,30 @@ function createBroadcastService(client) {
             client.socket.emit('broadcastProgress', { ...state });
         }
     };
+
+    async function sendWithRateLimitGuard(channel, payload) {
+        try {
+            await channel.send(payload);
+            return { ok: true };
+        } catch (err) {
+            const retryAfterSec = err?.data?.retry_after ?? err?.rawError?.retry_after;
+            if ((err?.status === 429 || retryAfterSec) && retryAfterSec > 0) {
+                const waitMs = Math.ceil(Number(retryAfterSec) * 1000) + 500;
+                state.rateLimitWaits++;
+                pushFeed({
+                    guild: channel.guild?.name || 'Unknown',
+                    channel: `#${channel.name}`,
+                    status: 'rate_limited',
+                    detail: `Waiting ${Math.ceil(waitMs / 1000)}s (Discord 429)`,
+                });
+                emitProgress();
+                await sleep(waitMs);
+                await channel.send(payload);
+                return { ok: true };
+            }
+            return { ok: false, error: err.message };
+        }
+    }
 
     async function startBroadcast({
         targetMode = 'all',
@@ -101,6 +146,11 @@ function createBroadcastService(client) {
             sent: 0,
             failed: 0,
             skipped: 0,
+            rateLimitWaits: 0,
+            currentGuild: null,
+            etaSeconds: dryRun ? 0 : Math.ceil((targets.length * SAFE_DELAY_MS) / 1000),
+            delayMs: SAFE_DELAY_MS,
+            recentFeed: [],
             startedAt: new Date().toISOString(),
             finishedAt: null,
             lastError: null,
@@ -127,48 +177,87 @@ function createBroadcastService(client) {
                                 });
                                 await devCh.send({ embeds: [dryEmbed] });
                                 state.devMessageSent = true;
+                                pushFeed({
+                                    guild: devCh.guild?.name || 'Support Guild',
+                                    channel: `#${devCh.name}`,
+                                    status: 'sent',
+                                    detail: 'Dry-run preview sent once to dev channel',
+                                });
                             }
                         } catch (err) {
                             state.lastError = `Dev channel (${devChId}): ${err.message}`;
+                            pushFeed({
+                                guild: 'Dev Channel',
+                                channel: devChId,
+                                status: 'failed',
+                                detail: err.message,
+                            });
                         }
                     }
                 }
 
-                for (const guild of targets) {
+                for (let idx = 0; idx < targets.length; idx++) {
                     if (state.cancelled) break;
+                    const guild = targets[idx];
+                    state.currentGuild = guild.name;
 
                     let ch = null;
                     if (targetMode === 'single' && channelId) {
-                        ch = guild.channels.cache.get(String(channelId)) || (await guild.channels.fetch(String(channelId)).catch(() => null));
+                        ch =
+                            guild.channels.cache.get(String(channelId)) ||
+                            (await guild.channels.fetch(String(channelId)).catch(() => null));
                     } else {
                         ch = findDefaultTextChannel(guild);
                     }
 
                     if (!ch) {
                         state.skipped++;
+                        if (!dryRun || state.recentFeed.length < MAX_FEED_ITEMS) {
+                            pushFeed({
+                                guild: guild.name,
+                                channel: '-',
+                                status: 'skipped',
+                                detail: 'No writable text channel',
+                            });
+                        }
                     } else if (dryRun) {
                         state.sent++;
                     } else {
-                        try {
-                            await ch.send({ embeds: [embed] });
+                        const res = await sendWithRateLimitGuard(ch, { embeds: [embed] });
+                        if (res.ok) {
                             state.sent++;
-                        } catch (err) {
+                            pushFeed({
+                                guild: guild.name,
+                                channel: `#${ch.name}`,
+                                status: 'sent',
+                                detail: 'Delivered',
+                            });
+                        } else {
                             state.failed++;
-                            state.lastError = `${guild.name}: ${err.message}`;
-                        }
-                        // Rate-limit friendly spacing (~120ms per guild)
-                        if (targets.length > 1) {
-                            await new Promise((r) => setTimeout(r, 120));
+                            state.lastError = `${guild.name}: ${res.error}`;
+                            pushFeed({
+                                guild: guild.name,
+                                channel: `#${ch.name}`,
+                                status: 'failed',
+                                detail: res.error,
+                            });
                         }
                     }
 
                     state.processed++;
-                    if (state.processed % 5 === 0 || state.processed === state.total) {
-                        emitProgress();
+                    const remaining = Math.max(0, state.total - state.processed);
+                    state.etaSeconds = dryRun ? 0 : Math.ceil((remaining * SAFE_DELAY_MS) / 1000);
+                    emitProgress();
+
+                    // Strict rate-limit spacing between real guild deliveries
+                    if (!dryRun && targets.length > 1 && idx < targets.length - 1 && !state.cancelled) {
+                        await sleep(SAFE_DELAY_MS);
                     }
                 }
             } finally {
                 state.running = false;
+                state.currentGuild = null;
+                state.etaSeconds = 0;
                 state.finishedAt = new Date().toISOString();
                 emitProgress();
                 if (!dryRun) {
@@ -188,7 +277,6 @@ function createBroadcastService(client) {
             }
         };
 
-        // For single target or dry-run, await completion so the caller gets immediate feedback
         if (targetMode === 'single' || dryRun) {
             await runLoop();
         } else {
