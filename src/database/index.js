@@ -943,14 +943,14 @@ class BroadcastPresetsRepo extends CachedTable {
         return res.rows[0] || null;
     }
 
-    async upsert({ slug, name, title, message, color = '#5865F2', footer = '' }) {
+    async upsert({ slug, name, title, message, color = '#5865F2', footer = '', imageUrl = null }) {
         const res = await query(
-            `INSERT INTO broadcast_presets (slug, name, title, message, color, footer)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            `INSERT INTO broadcast_presets (slug, name, title, message, color, footer, image_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (slug)
-             DO UPDATE SET name = EXCLUDED.name, title = EXCLUDED.title, message = EXCLUDED.message, color = EXCLUDED.color, footer = EXCLUDED.footer
+             DO UPDATE SET name = EXCLUDED.name, title = EXCLUDED.title, message = EXCLUDED.message, color = EXCLUDED.color, footer = EXCLUDED.footer, image_url = EXCLUDED.image_url
              RETURNING *`,
-            [slug, name, title, message, color, footer]
+            [slug, name, title, message, color, footer, imageUrl || null]
         );
         return res.rows[0];
     }

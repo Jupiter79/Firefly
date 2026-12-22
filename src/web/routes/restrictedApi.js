@@ -202,7 +202,7 @@ module.exports = (client) => {
     });
 
     router.post('/broadcast/presets', requireRank(2), async (req, res) => {
-        const { slug, name, title, message, color, footer } = req.body || {};
+        const { slug, name, title, message, color, footer, imageUrl, image_url } = req.body || {};
         if (!slug || !name || !title || !message) {
             return res.status(400).json({ error: 'slug, name, title, and message are required' });
         }
@@ -214,6 +214,7 @@ module.exports = (client) => {
             message,
             color: color || '#5865F2',
             footer: footer || 'Firefly Bot',
+            imageUrl: imageUrl || image_url || null,
         });
         await client.loggerService.logEvent(
             5,
@@ -243,7 +244,7 @@ module.exports = (client) => {
     });
 
     router.post('/broadcast/send', requireRank(1), async (req, res) => {
-        const { targetMode, guildId, channelId, title, message, color, footer, presetSlug, dryRun } = req.body || {};
+        const { targetMode, guildId, channelId, title, message, color, footer, imageUrl, image_url, presetSlug, dryRun } = req.body || {};
         if (!title || !message) {
             return res.status(400).json({ error: 'title and message are required' });
         }
@@ -256,6 +257,7 @@ module.exports = (client) => {
                 message,
                 color: color || '#5865F2',
                 footer: footer || 'Firefly Bot',
+                imageUrl: imageUrl || image_url || null,
                 presetSlug: presetSlug || null,
                 dryRun: Boolean(dryRun),
                 initiatedBy: res.locals.discord_id,

@@ -273,6 +273,15 @@ function updatePreview() {
   $('dpTitle').textContent = $('bcTitle').value || 'Title preview';
   $('dpDesc').textContent = ($('bcMessage').value || 'Message preview...').replaceAll('{{supportURL}}', 'https://discord.gg/yd5fQWxUrC');
   $('dpFooter').textContent = $('bcFooter').value || '';
+  const imgUrl = $('bcImageUrl').value.trim();
+  const imgEl = $('dpImage');
+  if (/^https?:\/\//i.test(imgUrl)) {
+    imgEl.src = imgUrl;
+    imgEl.classList.remove('hidden');
+  } else {
+    imgEl.removeAttribute('src');
+    imgEl.classList.add('hidden');
+  }
 }
 
 async function loadBroadcast() {
@@ -308,6 +317,7 @@ function applyPreset(slug) {
   $('bcMessage').value = p.message;
   $('bcColor').value = p.color || '#F59E0B';
   $('bcFooter').value = p.footer || 'Firefly Bot';
+  $('bcImageUrl').value = p.image_url || '';
   updatePreview();
 }
 
@@ -507,7 +517,7 @@ $('btnBcLoadPreset').addEventListener('click', () => {
   toast('Preset loaded into composer.');
 });
 $('bcTarget').addEventListener('change', (e) => $('bcSingleFields').classList.toggle('hidden', e.target.value !== 'single'));
-['bcTitle', 'bcMessage', 'bcColor', 'bcFooter'].forEach((id) => $(id).addEventListener('input', updatePreview));
+['bcTitle', 'bcMessage', 'bcColor', 'bcFooter', 'bcImageUrl'].forEach((id) => $(id).addEventListener('input', updatePreview));
 
 $('btnBcSend').addEventListener('click', async () => {
   const targetMode = $('bcTarget').value;
@@ -533,6 +543,7 @@ $('btnBcSend').addEventListener('click', async () => {
         message: $('bcMessage').value,
         color: $('bcColor').value,
         footer: $('bcFooter').value,
+        imageUrl: $('bcImageUrl').value.trim() || null,
         presetSlug: $('bcPreset').value,
         dryRun,
       }),
@@ -565,6 +576,7 @@ $('btnBcSavePreset').addEventListener('click', async () => {
         message: $('bcMessage').value,
         color: $('bcColor').value,
         footer: $('bcFooter').value,
+        imageUrl: $('bcImageUrl').value.trim() || null,
       }),
     });
     toast('Preset saved!');
@@ -594,6 +606,7 @@ $('btnBcUpdatePreset').addEventListener('click', async () => {
         message: $('bcMessage').value,
         color: $('bcColor').value,
         footer: $('bcFooter').value,
+        imageUrl: $('bcImageUrl').value.trim() || null,
       }),
     });
     toast(`Preset "${name.trim() || existing.name}" updated!`);

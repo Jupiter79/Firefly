@@ -209,6 +209,10 @@
                 <input id="bcFooter" type="text" value="Firefly Bot" />
               </div>
             </div>
+            <div class="form-row">
+              <label>GIF / Image URL (optional)</label>
+              <input id="bcImageUrl" type="url" placeholder="https://media.giphy.com/media/.../giphy.gif" />
+            </div>
             <div class="form-row inline">
               <label><input id="bcDryRun" type="checkbox" checked /> Dry Run (sends only once to dev channel <code>1058490308788240484</code>, does NOT send to guilds)</label>
             </div>
@@ -232,6 +236,7 @@
               <div class="dp-body">
                 <div class="dp-title" id="dpTitle">Title preview</div>
                 <div class="dp-desc" id="dpDesc">Message preview...</div>
+                <img id="dpImage" class="dp-image hidden" alt="Embed GIF/Image" />
                 <div class="dp-footer" id="dpFooter">Firefly Bot</div>
               </div>
             </div>

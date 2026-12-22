@@ -105,6 +105,7 @@ function createBroadcastService(client) {
         message,
         color = '#5865F2',
         footer = 'Firefly Bot',
+        imageUrl = null,
         presetSlug = null,
         dryRun = false,
         initiatedBy = null,
@@ -165,6 +166,9 @@ function createBroadcastService(client) {
                     .setColor(/^#?[0-9a-f]{6}$/i.test(color) ? (color.startsWith('#') ? color : `#${color}`) : '#5865F2')
                     .setTimestamp();
                 if (footer) embed.setFooter({ text: String(footer).slice(0, 512) });
+                if (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) {
+                    embed.setImage(String(imageUrl).trim());
+                }
 
                 if (dryRun) {
                     const devChId = client.config.devChannelId || client.config.test?.channelId;

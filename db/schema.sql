@@ -132,8 +132,11 @@ CREATE TABLE IF NOT EXISTS broadcast_presets (
   message TEXT NOT NULL,
   color VARCHAR(10) NOT NULL DEFAULT '#5865F2',
   footer TEXT,
+  image_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE broadcast_presets ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 CREATE TABLE IF NOT EXISTS broadcast_logs (
   id SERIAL PRIMARY KEY,
@@ -219,7 +222,7 @@ FROM guilds
 GROUP BY prefix;
 
 -- Seed default broadcast presets (never sent automatically)
-INSERT INTO broadcast_presets (slug, name, title, message, color, footer)
+INSERT INTO broadcast_presets (slug, name, title, message, color, footer, image_url)
 VALUES
   (
     'comeback-free-premium',
@@ -227,7 +230,8 @@ VALUES
     'Firefly is Back Online — Get 30 Days of FREE Premium!',
     E'Hey everyone! After a long break, **Firefly is finally back online** — completely rebuilt from the ground up, faster, more reliable than ever, and loaded with tons of brand-new commands and features!\n\n**Some of our new & updated commands:**\n• `/giveaway` — Persistent button giveaways\n• `/remind` & `/afk` — Personal reminders & AFK auto-replies\n• `/rps` & `/8ball` — Interactive mini-games\n• `/timeout`, `/slowmode`, `/lock`, `/unlock` — Full moderation suite\n• `/quote` & `/rank` — Canvas-rendered quote & rank cards\n• `/embed` & `/banner` — Native custom embeds & user banners\n• `/config language` — 29 languages supported\n\nTo celebrate our comeback, we are giving away **30 Days of FREE Premium** to servers that help us grow!\n\n**How to claim 30 Days of FREE Premium:**\n1. Recommend Firefly to at least **3 friends** with Discord servers and have them add Firefly.\n2. Join our official Support Server: {{supportURL}}\n3. Open **#free-premium**, click **Threads → + Create → Private Thread**, and submit the **3 server names (or IDs)** where Firefly was added — plus your **own server ID**.\n\n*Submissions are completely private (only you and our team can see your thread — no DM screenshots needed!).*\n\nOnce verified by our team, we will activate **30 Days of Premium** on your server right away (unlocking Canvas `/rank` cards, `/config levelrole`, `/config color`, unlimited giveaways, custom commands & reaction roles).\n\n*This is a one-time comeback announcement sent to servers with Firefly installed.*',
     '#F59E0B',
-    'Firefly Bot • Back Online'
+    'Firefly Bot • Back Online',
+    'https://media.giphy.com/media/peAFQfg7Ol6IE/giphy.gif'
   ),
   (
     'update-announcement',
@@ -235,7 +239,8 @@ VALUES
     'Firefly Update Available',
     E'Firefly has just been updated with performance improvements, bug fixes, and full slash command support.\n\nUse `/help` to explore all commands or join our Support Server for help and feedback: {{supportURL}}',
     '#5865F2',
-    'Firefly Bot • Changelog'
+    'Firefly Bot • Changelog',
+    NULL
   ),
   (
     'new-features-showcase',
@@ -243,11 +248,13 @@ VALUES
     'Check Out Firefly''s New Features',
     E'We just rolled out exciting new commands for your server:\n• `/giveaway` — Persistent giveaways with button entry\n• `/remind` — Personal reminders\n• `/afk` — AFK status & auto-replies\n• `/rps` & `/8ball` — Interactive mini-games\n• `/timeout`, `/slowmode`, `/lock`, `/unlock` — Pro moderation\n• `/rank` — Canvas-rendered rank cards (Premium)\n\nTry them out today! Need help? {{supportURL}}',
     '#10B981',
-    'Firefly Bot • Feature Highlights'
+    'Firefly Bot • Feature Highlights',
+    NULL
   )
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
   title = EXCLUDED.title,
   message = EXCLUDED.message,
   color = EXCLUDED.color,
-  footer = EXCLUDED.footer;
+  footer = EXCLUDED.footer,
+  image_url = EXCLUDED.image_url;
