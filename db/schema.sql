@@ -1,5 +1,4 @@
--- Firefly Bot v2 PostgreSQL Schema
--- Ported from backups/17.12.2022/firefly.sql (all 16 tables + 1 view)
+-- Firefly Bot v2 PostgreSQL Schema (Idempotent)
 
 CREATE TABLE IF NOT EXISTS bans (
   user_id VARCHAR(30) PRIMARY KEY,
@@ -15,7 +14,6 @@ CREATE TABLE IF NOT EXISTS commands (
   response TEXT NOT NULL,
   PRIMARY KEY (guild_id, command)
 );
-
 CREATE INDEX IF NOT EXISTS idx_commands_guild_id ON commands (guild_id);
 
 CREATE TABLE IF NOT EXISTS embed_creations (
@@ -35,6 +33,11 @@ CREATE TABLE IF NOT EXISTS guilds (
   welcome_channel VARCHAR(30),
   autorole VARCHAR(30),
   premium BOOLEAN NOT NULL DEFAULT FALSE,
+  premium_type VARCHAR(20),
+  premium_expires_at TIMESTAMPTZ,
+  premium_note TEXT,
+  embed_color VARCHAR(10),
+  level_roles JSONB NOT NULL DEFAULT '{}'::jsonb,
   modlog VARCHAR(30),
   language VARCHAR(10) NOT NULL DEFAULT 'en',
   counting_channel VARCHAR(30),
@@ -42,11 +45,15 @@ CREATE TABLE IF NOT EXISTS guilds (
   counting_last_number INTEGER NOT NULL DEFAULT 0
 );
 
--- Safe migrations for existing PostgreSQL databases created before v2.1
 ALTER TABLE guilds ADD COLUMN IF NOT EXISTS language VARCHAR(10) NOT NULL DEFAULT 'en';
 ALTER TABLE guilds ADD COLUMN IF NOT EXISTS counting_channel VARCHAR(30);
 ALTER TABLE guilds ADD COLUMN IF NOT EXISTS counting_last_user VARCHAR(30);
 ALTER TABLE guilds ADD COLUMN IF NOT EXISTS counting_last_number INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS premium_type VARCHAR(20);
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS premium_expires_at TIMESTAMPTZ;
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS premium_note TEXT;
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS embed_color VARCHAR(10);
+ALTER TABLE guilds ADD COLUMN IF NOT EXISTS level_roles JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE TABLE IF NOT EXISTS level (
   guild_id VARCHAR(30) NOT NULL,
@@ -54,7 +61,6 @@ CREATE TABLE IF NOT EXISTS level (
   points BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (guild_id, user_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_level_guild_points ON level (guild_id, points DESC);
 
 CREATE TABLE IF NOT EXISTS log (
@@ -63,9 +69,78 @@ CREATE TABLE IF NOT EXISTS log (
   msg TEXT NOT NULL,
   timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_log_code ON log (code);
 CREATE INDEX IF NOT EXISTS idx_log_timestamp ON log (timestamp);
+
+CREATE TABLE IF NOT EXISTS command_usage (
+  id SERIAL PRIMARY KEY,
+  command_name VARCHAR(64) NOT NULL,
+  guild_id VARCHAR(30),
+  user_id VARCHAR(30) NOT NULL,
+  is_slash BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_command_usage_created_at ON command_usage (created_at);
+CREATE INDEX IF NOT EXISTS idx_command_usage_command_name ON command_usage (command_name);
+
+CREATE TABLE IF NOT EXISTS giveaways (
+  message_id VARCHAR(30) PRIMARY KEY,
+  guild_id VARCHAR(30) NOT NULL,
+  channel_id VARCHAR(30) NOT NULL,
+  host_id VARCHAR(30) NOT NULL,
+  prize TEXT NOT NULL,
+  winner_count INTEGER NOT NULL DEFAULT 1,
+  ends_at TIMESTAMPTZ NOT NULL,
+  ended BOOLEAN NOT NULL DEFAULT FALSE,
+  entries JSONB NOT NULL DEFAULT '[]'::jsonb,
+  winners JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_giveaways_active ON giveaways (ended, ends_at);
+
+CREATE TABLE IF NOT EXISTS reminders (
+  id SERIAL PRIMARY KEY,
+  user_id VARCHAR(30) NOT NULL,
+  guild_id VARCHAR(30),
+  channel_id VARCHAR(30) NOT NULL,
+  message TEXT NOT NULL,
+  remind_at TIMESTAMPTZ NOT NULL,
+  sent BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders (sent, remind_at);
+
+CREATE TABLE IF NOT EXISTS afk_users (
+  guild_id VARCHAR(30) NOT NULL,
+  user_id VARCHAR(30) NOT NULL,
+  reason TEXT NOT NULL DEFAULT 'AFK',
+  since TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS broadcast_presets (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(64) UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  color VARCHAR(10) NOT NULL DEFAULT '#5865F2',
+  footer TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS broadcast_logs (
+  id SERIAL PRIMARY KEY,
+  preset_slug VARCHAR(64),
+  title TEXT NOT NULL,
+  target_mode VARCHAR(32) NOT NULL,
+  total_guilds INTEGER NOT NULL DEFAULT 0,
+  sent_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  skipped_count INTEGER NOT NULL DEFAULT 0,
+  initiated_by VARCHAR(30),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS premium (
   id SERIAL PRIMARY KEY,
@@ -78,7 +153,6 @@ CREATE TABLE IF NOT EXISTS reaction_roles (
   channel_id VARCHAR(30) NOT NULL,
   role_id VARCHAR(30) NOT NULL
 );
-
 CREATE INDEX IF NOT EXISTS idx_reaction_roles_guild_id ON reaction_roles (guild_id);
 
 CREATE TABLE IF NOT EXISTS stats (
@@ -123,7 +197,6 @@ CREATE TABLE IF NOT EXISTS web_requests (
   ip TEXT NOT NULL,
   time TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_web_requests_ip ON web_requests (ip);
 
 CREATE TABLE IF NOT EXISTS web_sessions (
@@ -138,3 +211,32 @@ CREATE OR REPLACE VIEW used_prefixes AS
 SELECT prefix, COUNT(*)::int AS count
 FROM guilds
 GROUP BY prefix;
+
+-- Seed default broadcast presets (never sent automatically)
+INSERT INTO broadcast_presets (slug, name, title, message, color, footer)
+VALUES
+  (
+    'comeback-free-premium',
+    'Comeback & Free Lifetime Premium Campaign',
+    '🔥 Firefly is Back Online — Get FREE Lifetime Premium!',
+    E'Hey everyone! After a long break, **Firefly is finally back online** — rebuilt from the ground up, faster, more reliable than ever, and packed with brand-new features and commands! 🚀\n\nTo celebrate our comeback, we are giving away **FREE Lifetime Premium** to servers that help us grow!\n\n**How to claim your FREE Lifetime Premium:**\n1. Convince at least **3 friends** to add Firefly to their Discord servers.\n2. Join our official Support Server: {{supportURL}}\n3. Post at least **3 screenshots** in **#free-premium** proving you invited your friends to add Firefly!\n\nOnce verified by our team, we will unlock **Lifetime Premium** on your server right away — including custom embed colors, level-up role rewards, unlimited giveaways, unlimited custom commands, unlimited reaction roles, and Canvas rank cards! 💎',
+    '#F59E0B',
+    'Firefly Bot • Back Online & Better Than Ever'
+  ),
+  (
+    'update-announcement',
+    'General Update Announcement',
+    '⚡ Firefly Update Available!',
+    E'Firefly has just been updated with performance improvements, bug fixes, and smoother slash command support.\n\nUse `/help` to explore all commands or join our Support Server for help and feedback: {{supportURL}}',
+    '#5865F2',
+    'Firefly Bot • Changelog'
+  ),
+  (
+    'new-features-showcase',
+    'New Features Showcase',
+    '✨ Check Out Firefly''s New Features!',
+    E'We just rolled out exciting new commands for your server:\n• 🎉 `/giveaway` — Persistent giveaways with button entry\n• ⏰ `/remind` — Personal reminders\n• 💤 `/afk` — AFK status & auto-replies\n• 🪨 `/rps` & 🎱 `/8ball` — Interactive mini-games\n• 🛡️ `/timeout`, `/slowmode`, `/lock`, `/unlock` — Pro moderation\n• 🏆 `/rank` — Canvas-rendered rank cards (Premium)\n\nTry them out today! Need help? {{supportURL}}',
+    '#10B981',
+    'Firefly Bot • Feature Highlights'
+  )
+ON CONFLICT (slug) DO NOTHING;

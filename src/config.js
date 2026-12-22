@@ -8,11 +8,8 @@ const parseBool = (val) => {
     return ['1', 'true', 'yes', 'on'].includes(String(val).toLowerCase());
 };
 
-const webPort = Number(process.env.WEB_PORT || 8080);
 const panelPort = Number(process.env.PANEL_PORT || 8081);
-const webBaseUrl = (process.env.WEB_BASE_URL || `http://localhost:${webPort}`).replace(/\/+$/, '');
 const webPanelUrl = (process.env.WEB_PANEL_URL || `http://localhost:${panelPort}`).replace(/\/+$/, '');
-const webUploadUrl = (process.env.WEB_UPLOAD_URL || `${webBaseUrl}/u`).replace(/\/+$/, '');
 
 const config = {
     ...raw,
@@ -31,12 +28,10 @@ const config = {
     },
     web: {
         enabled: parseBool(process.env.WEB_ENABLED) !== false,
-        port: webPort,
         panelPort,
-        baseUrl: webBaseUrl,
         panelUrl: webPanelUrl,
-        uploadUrl: webUploadUrl,
         localPanelAutoLogin: parseBool(process.env.LOCAL_PANEL_AUTO_LOGIN) !== false,
+        adminPassword: process.env.PANEL_ADMIN_PASSWORD || '',
         githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET || '',
     },
     logger: {

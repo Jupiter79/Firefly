@@ -1,82 +1,82 @@
 'use strict';
 
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { createEmbed } = require('../utils/discord');
 
-const cooldowns = new Set();
-
-async function createEmbedSession({ user, guild, channel, ctx, preferEphemeral = false }) {
-    if (cooldowns.has(user.id)) {
-        return {
-            content: 'To prevent abuse, you can create one embed once a minute!',
-            ...(preferEphemeral ? { flags: MessageFlags.Ephemeral } : {}),
-        };
-    }
-
-    const row = await ctx.db.embedCreations.create(user.id, guild.id, channel.id);
-    const link = `${ctx.config.web.baseUrl}/createEmbed/?key=${row.creation_key}`;
-
-    cooldowns.add(user.id);
-    const timer = setTimeout(() => cooldowns.delete(user.id), 60_000);
-    if (typeof timer.unref === 'function') timer.unref();
-
-    const dmText =
-        `**EMBED Creator** started!\n` +
-        `Server: \`${guild.name}\`\n` +
-        `Channel: \`#${channel.name}\`\n` +
-        `Link to the Embed-Creator: ${link}\n` +
-        `The link will expire after you send the embed!`;
-
-    try {
-        await user.send(dmText);
-        return {
-            content: 'View PM for the link to the embed creator!',
-            ...(preferEphemeral ? { flags: MessageFlags.Ephemeral } : {}),
-        };
-    } catch {
-        return {
-            content: preferEphemeral
-                ? `${dmText}\n*(DMs are closed, so the link is shown ephemerally to you only.)*`
-                : 'I cannot send you private messages!\nPlease enable "Allow direct messages from server members" in Privacy & Safety settings!',
-            ...(preferEphemeral ? { flags: MessageFlags.Ephemeral } : {}),
-        };
-    }
-}
+const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('embed')
-        .setDescription('Creates an embed link for the current channel')
-        .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
-        .setDMPermission(false),
+        .setDescription('Create and send a custom embed message directly in this channel')
+        .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+        .setDMPermission(false)
+        .addStringOption((opt) =>
+            opt.setName('description').setDescription('Main text of the embed').setRequired(true).setMaxLength(4000)
+        )
+        .addStringOption((opt) => opt.setName('title').setDescription('Embed title').setMaxLength(256))
+        .addStringOption((opt) => opt.setName('color').setDescription('Hex color, e.g. #5865F2'))
+        .addStringOption((opt) => opt.setName('footer').setDescription('Footer text').setMaxLength(512))
+        .addStringOption((opt) => opt.setName('image').setDescription('Image URL (https://...)'))
+        .addStringOption((opt) => opt.setName('thumbnail').setDescription('Thumbnail URL (https://...)'))
+        .addBooleanOption((opt) => opt.setName('timestamp').setDescription('Include current timestamp')),
     help: {
         name: 'embed',
-        description: 'Creates an embed for the current channel',
-        permission: 'KICK_MEMBERS',
+        description: 'Creates and sends a custom embed message in the current channel',
+        permission: 'MANAGE_MESSAGES',
         category: 'Utility',
-        usage: 'embed',
+        usage: 'embed <description> [title/color/footer/image/thumbnail]',
     },
     async execute(interaction, ctx) {
         if (!interaction.inGuild()) {
             await interaction.reply({ content: 'This command can only be used in a server.', flags: MessageFlags.Ephemeral });
             return;
         }
-        const res = await createEmbedSession({
-            user: interaction.user,
-            guild: interaction.guild,
-            channel: interaction.channel,
-            ctx,
-            preferEphemeral: true,
+        const title = interaction.options.getString('title');
+        const description = interaction.options.getString('description', true);
+        const colorRaw = interaction.options.getString('color') || ctx.guildData?.embed_color || '#5865F2';
+        const footer = interaction.options.getString('footer');
+        const image = interaction.options.getString('image');
+        const thumbnail = interaction.options.getString('thumbnail');
+        const timestamp = interaction.options.getBoolean('timestamp') ?? false;
+
+        if (!HEX_COLOR.test(colorRaw)) {
+            await interaction.reply({ content: 'Invalid hex color! Use format `#5865F2`.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+        if (image && !/^https?:\/\//i.test(image)) {
+            await interaction.reply({ content: 'Image URL must start with `http://` or `https://`.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+        if (thumbnail && !/^https?:\/\//i.test(thumbnail)) {
+            await interaction.reply({ content: 'Thumbnail URL must start with `http://` or `https://`.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+
+        const embed = createEmbed({
+            title: title || undefined,
+            description,
+            color: colorRaw.startsWith('#') ? colorRaw : `#${colorRaw}`,
+            footer: footer ? { text: footer } : undefined,
+            image: image || undefined,
+            thumbnail: thumbnail || undefined,
+            timestamp,
         });
-        await interaction.reply(res);
+
+        await interaction.channel.send({ embeds: [embed] });
+        await interaction.reply({ content: 'Embed sent!', flags: MessageFlags.Ephemeral });
     },
     async run(message, args, ctx) {
-        const res = await createEmbedSession({
-            user: message.author,
-            guild: message.guild,
-            channel: message.channel,
-            ctx,
-            preferEphemeral: false,
+        const description = args.join(' ');
+        if (!description) {
+            await message.reply(`Usage: \`${ctx.prefix}embed <text>\` or use \`/embed\` for full options!`);
+            return;
+        }
+        const embed = createEmbed({
+            description,
+            color: ctx.guildData?.embed_color || '#5865F2',
+            timestamp: true,
         });
-        await message.reply(res);
+        await message.channel.send({ embeds: [embed] });
     },
 };

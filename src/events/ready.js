@@ -32,6 +32,7 @@ module.exports = {
         }
 
         client.statsService.start();
+        client.schedulerService.start();
         await client.reactionRolesService.loadAll();
 
         console.log(

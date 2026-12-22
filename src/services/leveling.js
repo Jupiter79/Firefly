@@ -27,7 +27,18 @@ function createLevelingService(client) {
         const oldLevel = calcLevel(oldPoints, levelConstant);
         const newLevel = calcLevel(newPoints, levelConstant);
         if (newLevel > oldLevel) {
-            await message.reply(`You achieved level \`${newLevel}\``).catch(() => null);
+            let roleNote = '';
+            const levelRoles = guildData.level_roles || {};
+            const rewardRoleId = levelRoles[String(newLevel)];
+            if (rewardRoleId && message.member) {
+                const role = message.guild.roles.cache.get(rewardRoleId);
+                if (role) {
+                    await message.member.roles.add(role).then(() => {
+                        roleNote = ` and unlocked ${role}!`;
+                    }).catch(() => null);
+                }
+            }
+            await message.reply(`You achieved level \`${newLevel}\`${roleNote}`).catch(() => null);
         }
         return { oldLevel, newLevel, points: newPoints };
     }

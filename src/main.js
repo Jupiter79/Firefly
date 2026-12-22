@@ -13,6 +13,7 @@ const createReactionRolesService = require('./services/reactionRoles');
 const createLevelingService = require('./services/leveling');
 const createStatsService = require('./services/stats');
 const createLoggerService = require('./services/logger');
+const createSchedulerService = require('./services/scheduler');
 
 async function detectIntents() {
     const intents = [
@@ -144,9 +145,11 @@ async function createBot() {
     client.levelingService = createLevelingService(client);
     client.statsService = createStatsService(client);
     client.loggerService = createLoggerService(client);
+    client.schedulerService = createSchedulerService(client);
     client.reloadCommands = () => loadCommands(client);
 
     client.shutdown = async () => {
+        client.schedulerService.stop();
         client.statsService.stop();
         client.db.stopTimers();
         if (client.socket && typeof client.socket.close === 'function') {

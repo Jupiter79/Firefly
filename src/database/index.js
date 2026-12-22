@@ -250,6 +250,16 @@ class GuildsRepo extends CachedTable {
             autorole: 'autorole',
             modlog: 'modlog',
             premium: 'premium',
+            premiumType: 'premium_type',
+            premium_type: 'premium_type',
+            premiumExpiresAt: 'premium_expires_at',
+            premium_expires_at: 'premium_expires_at',
+            premiumNote: 'premium_note',
+            premium_note: 'premium_note',
+            embedColor: 'embed_color',
+            embed_color: 'embed_color',
+            levelRoles: 'level_roles',
+            level_roles: 'level_roles',
             language: 'language',
             countingChannel: 'counting_channel',
             counting_channel: 'counting_channel',
@@ -287,6 +297,32 @@ class GuildsRepo extends CachedTable {
         const res = await query(sql, [guildId]);
         if (res.rowCount > 0) await this.cacheRows();
         return res.rows[0] || null;
+    }
+
+    async setPremium(guildId, { premium, type = null, expiresAt = null, note = null }) {
+        const isPrem = Boolean(premium);
+        const res = await query(
+            `UPDATE guilds
+             SET premium = $1,
+                 premium_type = $2,
+                 premium_expires_at = $3,
+                 premium_note = $4
+             WHERE id = $5
+             RETURNING *`,
+            [isPrem, isPrem ? (type || 'lifetime') : null, isPrem ? expiresAt : null, isPrem ? note : null, guildId]
+        );
+        if (res.rowCount > 0) await this.cacheRows();
+        return res.rows[0] || null;
+    }
+
+    async isPremiumActive(guildId) {
+        const row = await this.getById(guildId);
+        if (!row || !row.premium) return false;
+        if (row.premium_expires_at && new Date(row.premium_expires_at).getTime() <= Date.now()) {
+            await this.setPremium(guildId, { premium: false });
+            return false;
+        }
+        return true;
     }
 
     async delete(guildId) {
@@ -674,16 +710,273 @@ class WebSessionsRepo extends CachedTable {
     }
 }
 
+class CommandUsageRepo extends CachedTable {
+    async record(commandName, guildId, userId, isSlash = true) {
+        await query(
+            `INSERT INTO command_usage (command_name, guild_id, user_id, is_slash)
+             VALUES ($1, $2, $3, $4)`,
+            [commandName, guildId || null, userId, Boolean(isSlash)]
+        );
+    }
+
+    async getAnalytics() {
+        const [totals, topCommands, daily] = await Promise.all([
+            query(`
+                SELECT
+                    COUNT(*)::int AS total,
+                    COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours')::int AS last24h,
+                    COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')::int AS last7d,
+                    COUNT(*) FILTER (WHERE is_slash = TRUE)::int AS slash_count,
+                    COUNT(*) FILTER (WHERE is_slash = FALSE)::int AS prefix_count
+                FROM command_usage
+            `),
+            query(`
+                SELECT command_name AS name, COUNT(*)::int AS count
+                FROM command_usage
+                GROUP BY command_name
+                ORDER BY count DESC
+                LIMIT 10
+            `),
+            query(`
+                SELECT d::date AS day, COALESCE(COUNT(c.id), 0)::int AS count
+                FROM generate_series(CURRENT_DATE - INTERVAL '13 days', CURRENT_DATE, '1 day') AS d
+                LEFT JOIN command_usage c ON c.created_at::date = d::date
+                GROUP BY d
+                ORDER BY d ASC
+            `),
+        ]);
+        return {
+            totals: totals.rows[0],
+            topCommands: topCommands.rows,
+            dailyCommands: daily.rows.map((r) => ({
+                day: new Date(r.day).toISOString().slice(0, 10),
+                count: r.count,
+            })),
+        };
+    }
+}
+
+class GiveawaysRepo extends CachedTable {
+    async create({ messageId, guildId, channelId, hostId, prize, winnerCount, endsAt }) {
+        const res = await query(
+            `INSERT INTO giveaways (message_id, guild_id, channel_id, host_id, prize, winner_count, ends_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [messageId, guildId, channelId, hostId, prize, winnerCount, endsAt]
+        );
+        return res.rows[0];
+    }
+
+    async get(messageId) {
+        const res = await query('SELECT * FROM giveaways WHERE message_id = $1', [messageId]);
+        return res.rows[0] || null;
+    }
+
+    async countActiveByGuild(guildId) {
+        const res = await query(
+            'SELECT COUNT(*)::int AS count FROM giveaways WHERE guild_id = $1 AND ended = FALSE',
+            [guildId]
+        );
+        return res.rows[0].count;
+    }
+
+    async countActiveAll() {
+        const res = await query('SELECT COUNT(*)::int AS count FROM giveaways WHERE ended = FALSE');
+        return res.rows[0].count;
+    }
+
+    async listDue() {
+        const res = await query(
+            'SELECT * FROM giveaways WHERE ended = FALSE AND ends_at <= NOW() ORDER BY ends_at ASC LIMIT 25'
+        );
+        return res.rows;
+    }
+
+    async toggleEntry(messageId, userId) {
+        return withTransaction(async (client) => {
+            const res = await client.query(
+                'SELECT entries, ended FROM giveaways WHERE message_id = $1 FOR UPDATE',
+                [messageId]
+            );
+            const row = res.rows[0];
+            if (!row) return { found: false };
+            if (row.ended) return { found: true, ended: true };
+            const entries = Array.isArray(row.entries) ? [...row.entries] : [];
+            const idx = entries.indexOf(userId);
+            let joined;
+            if (idx === -1) {
+                entries.push(userId);
+                joined = true;
+            } else {
+                entries.splice(idx, 1);
+                joined = false;
+            }
+            await client.query(
+                'UPDATE giveaways SET entries = $1::jsonb WHERE message_id = $2',
+                [JSON.stringify(entries), messageId]
+            );
+            return { found: true, ended: false, joined, count: entries.length };
+        });
+    }
+
+    async markEnded(messageId, winners) {
+        const res = await query(
+            `UPDATE giveaways SET ended = TRUE, winners = $1::jsonb WHERE message_id = $2 RETURNING *`,
+            [JSON.stringify(winners), messageId]
+        );
+        return res.rows[0] || null;
+    }
+
+    async delete(messageId) {
+        const res = await query('DELETE FROM giveaways WHERE message_id = $1', [messageId]);
+        return res.rowCount > 0;
+    }
+}
+
+class RemindersRepo extends CachedTable {
+    async create({ userId, guildId, channelId, message, remindAt }) {
+        const res = await query(
+            `INSERT INTO reminders (user_id, guild_id, channel_id, message, remind_at)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING *`,
+            [userId, guildId || null, channelId, message, remindAt]
+        );
+        return res.rows[0];
+    }
+
+    async listByUser(userId) {
+        const res = await query(
+            'SELECT * FROM reminders WHERE user_id = $1 AND sent = FALSE ORDER BY remind_at ASC',
+            [userId]
+        );
+        return res.rows;
+    }
+
+    async countActiveAll() {
+        const res = await query('SELECT COUNT(*)::int AS count FROM reminders WHERE sent = FALSE');
+        return res.rows[0].count;
+    }
+
+    async listDue() {
+        const res = await query(
+            'SELECT * FROM reminders WHERE sent = FALSE AND remind_at <= NOW() ORDER BY remind_at ASC LIMIT 25'
+        );
+        return res.rows;
+    }
+
+    async markSent(id) {
+        await query('UPDATE reminders SET sent = TRUE WHERE id = $1', [id]);
+    }
+
+    async delete(id, userId = null) {
+        const res = userId
+            ? await query('DELETE FROM reminders WHERE id = $1 AND user_id = $2', [id, userId])
+            : await query('DELETE FROM reminders WHERE id = $1', [id]);
+        return res.rowCount > 0;
+    }
+}
+
+class AfkRepo extends CachedTable {
+    async set(guildId, userId, reason = 'AFK') {
+        const res = await query(
+            `INSERT INTO afk_users (guild_id, user_id, reason, since)
+             VALUES ($1, $2, $3, NOW())
+             ON CONFLICT (guild_id, user_id)
+             DO UPDATE SET reason = EXCLUDED.reason, since = NOW()
+             RETURNING *`,
+            [guildId, userId, reason || 'AFK']
+        );
+        return res.rows[0];
+    }
+
+    async get(guildId, userId) {
+        const res = await query(
+            'SELECT * FROM afk_users WHERE guild_id = $1 AND user_id = $2',
+            [guildId, userId]
+        );
+        return res.rows[0] || null;
+    }
+
+    async clear(guildId, userId) {
+        const res = await query(
+            'DELETE FROM afk_users WHERE guild_id = $1 AND user_id = $2 RETURNING *',
+            [guildId, userId]
+        );
+        return res.rows[0] || null;
+    }
+
+    async getMany(guildId, userIds) {
+        if (!userIds.length) return [];
+        const res = await query(
+            'SELECT * FROM afk_users WHERE guild_id = $1 AND user_id = ANY($2::varchar[])',
+            [guildId, userIds]
+        );
+        return res.rows;
+    }
+}
+
+class BroadcastPresetsRepo extends CachedTable {
+    async list() {
+        const res = await query('SELECT * FROM broadcast_presets ORDER BY id ASC');
+        return res.rows;
+    }
+
+    async getBySlug(slug) {
+        const res = await query('SELECT * FROM broadcast_presets WHERE slug = $1', [slug]);
+        return res.rows[0] || null;
+    }
+
+    async upsert({ slug, name, title, message, color = '#5865F2', footer = '' }) {
+        const res = await query(
+            `INSERT INTO broadcast_presets (slug, name, title, message, color, footer)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (slug)
+             DO UPDATE SET name = EXCLUDED.name, title = EXCLUDED.title, message = EXCLUDED.message, color = EXCLUDED.color, footer = EXCLUDED.footer
+             RETURNING *`,
+            [slug, name, title, message, color, footer]
+        );
+        return res.rows[0];
+    }
+
+    async delete(id) {
+        const res = await query('DELETE FROM broadcast_presets WHERE id = $1', [id]);
+        return res.rowCount > 0;
+    }
+}
+
+class BroadcastLogsRepo extends CachedTable {
+    async add({ presetSlug = null, title, targetMode, totalGuilds, sentCount, failedCount, skippedCount, initiatedBy }) {
+        const res = await query(
+            `INSERT INTO broadcast_logs (preset_slug, title, target_mode, total_guilds, sent_count, failed_count, skipped_count, initiated_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [presetSlug, title, targetMode, totalGuilds, sentCount, failedCount, skippedCount, initiatedBy || null]
+        );
+        return res.rows[0];
+    }
+
+    async list(limit = 30) {
+        const res = await query('SELECT * FROM broadcast_logs ORDER BY created_at DESC LIMIT $1', [limit]);
+        return res.rows;
+    }
+}
+
 function createDatabase() {
     const tables = {
+        afk_users: new AfkRepo('afk_users', null, 0, false),
         bans: new BansRepo('bans', null, 60_000, true),
+        broadcast_logs: new BroadcastLogsRepo('broadcast_logs', null, 0, false),
+        broadcast_presets: new BroadcastPresetsRepo('broadcast_presets', null, 0, false),
+        command_usage: new CommandUsageRepo('command_usage', null, 0, false),
         commands: new CommandsRepo('commands', null, 60_000, true),
         embed_creations: new EmbedCreationsRepo('embed_creations', 'time DESC', 60_000, true),
+        giveaways: new GiveawaysRepo('giveaways', null, 0, false),
         guilds: new GuildsRepo('guilds', null, 60_000, true),
         level: new LevelRepo('level', null, 60_000, false),
         log: new LogRepo('log', 'id DESC', 600_000, false),
         premium: new PremiumRepo('premium', 'id ASC', 60_000, false),
         reaction_roles: new ReactionRolesRepo('reaction_roles', null, 60_000, true),
+        reminders: new RemindersRepo('reminders', null, 0, false),
         stats: new StatsRepo('stats', 'id ASC', 60_000, false),
         team: new TeamRepo('team', null, 60_000, true),
         votes: new VotesRepo('votes', 'vote_count DESC', 60_000, false),
@@ -702,14 +995,20 @@ function createDatabase() {
         close,
         tables,
         // Clean camelCase aliases for application code
+        afk: tables.afk_users,
         bans: tables.bans,
+        broadcastLogs: tables.broadcast_logs,
+        broadcastPresets: tables.broadcast_presets,
+        commandUsage: tables.command_usage,
         commands: tables.commands,
         embedCreations: tables.embed_creations,
+        giveaways: tables.giveaways,
         guilds: tables.guilds,
         level: tables.level,
         log: tables.log,
         premium: tables.premium,
         reactionRoles: tables.reaction_roles,
+        reminders: tables.reminders,
         stats: tables.stats,
         team: tables.team,
         votes: tables.votes,

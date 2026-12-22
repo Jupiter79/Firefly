@@ -181,6 +181,38 @@ module.exports = {
                         .addRoleOption((opt) => opt.setName('role').setDescription('Role to assign').setRequired(true))
                 )
                 .addSubcommand((sub) => sub.setName('reset').setDescription('Disable autorole'))
+        )
+        .addSubcommandGroup((group) =>
+            group
+                .setName('color')
+                .setDescription('Customize the bot embed accent color (Premium)')
+                .addSubcommand((sub) => sub.setName('view').setDescription('Show current embed color'))
+                .addSubcommand((sub) =>
+                    sub
+                        .setName('set')
+                        .setDescription('Set hex color (e.g. #F59E0B)')
+                        .addStringOption((opt) => opt.setName('hex').setDescription('Hex color like #F59E0B').setRequired(true))
+                )
+                .addSubcommand((sub) => sub.setName('reset').setDescription('Reset to default color'))
+        )
+        .addSubcommandGroup((group) =>
+            group
+                .setName('levelrole')
+                .setDescription('Assign a role automatically when members reach a level (Premium)')
+                .addSubcommand((sub) => sub.setName('list').setDescription('List configured level-up roles'))
+                .addSubcommand((sub) =>
+                    sub
+                        .setName('set')
+                        .setDescription('Link a level to a role')
+                        .addIntegerOption((opt) => opt.setName('level').setDescription('Level required').setMinValue(1).setMaxValue(1000).setRequired(true))
+                        .addRoleOption((opt) => opt.setName('role').setDescription('Role to grant').setRequired(true))
+                )
+                .addSubcommand((sub) =>
+                    sub
+                        .setName('remove')
+                        .setDescription('Remove a level-up role reward')
+                        .addIntegerOption((opt) => opt.setName('level').setDescription('Level to remove').setMinValue(1).setMaxValue(1000).setRequired(true))
+                )
         ),
     help: {
         name,
@@ -356,6 +388,51 @@ module.exports = {
             } else if (sub === 'reset') {
                 await ctx.db.guilds.setConfig(interaction.guild.id, 'autorole', null);
                 await interaction.reply('The autorole function has been successfully disabled!');
+            }
+        } else if (group === 'color') {
+            if (!guildData.premium) {
+                await interaction.reply({ content: 'Custom embed color is a **Firefly Premium** feature! Use `/premium`.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+            if (sub === 'view') {
+                await interaction.reply(`Current embed accent color: \`${guildData.embed_color || '#5865F2 (default)'}\``);
+            } else if (sub === 'set') {
+                const hex = interaction.options.getString('hex', true).trim();
+                if (!/^#?[0-9a-f]{6}$/i.test(hex)) {
+                    await interaction.reply({ content: 'Invalid hex color! Example: `#F59E0B`.', flags: MessageFlags.Ephemeral });
+                    return;
+                }
+                const normalized = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
+                await ctx.db.guilds.setConfig(interaction.guild.id, 'embedColor', normalized);
+                await interaction.reply(`Embed accent color updated to \`${normalized}\`!`);
+            } else if (sub === 'reset') {
+                await ctx.db.guilds.setConfig(interaction.guild.id, 'embedColor', null);
+                await interaction.reply('Embed accent color reset to default.');
+            }
+        } else if (group === 'levelrole') {
+            if (!guildData.premium) {
+                await interaction.reply({ content: 'Automatic level-up roles are a **Firefly Premium** feature! Use `/premium`.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+            const rolesMap = { ...(guildData.level_roles || {}) };
+            if (sub === 'list') {
+                const entries = Object.entries(rolesMap).sort((a, b) => Number(a[0]) - Number(b[0]));
+                if (!entries.length) {
+                    await interaction.reply('No level-up roles configured yet.');
+                    return;
+                }
+                await interaction.reply(entries.map(([lvl, roleId]) => `Level **${lvl}** → <@&${roleId}>`).join('\n'));
+            } else if (sub === 'set') {
+                const lvl = String(interaction.options.getInteger('level', true));
+                const role = interaction.options.getRole('role', true);
+                rolesMap[lvl] = role.id;
+                await ctx.db.guilds.setConfig(interaction.guild.id, 'levelRoles', JSON.stringify(rolesMap));
+                await interaction.reply(`Members reaching Level **${lvl}** will now receive ${role}!`);
+            } else if (sub === 'remove') {
+                const lvl = String(interaction.options.getInteger('level', true));
+                delete rolesMap[lvl];
+                await ctx.db.guilds.setConfig(interaction.guild.id, 'levelRoles', JSON.stringify(rolesMap));
+                await interaction.reply(`Removed level-up role reward for Level **${lvl}**.`);
             }
         }
     },

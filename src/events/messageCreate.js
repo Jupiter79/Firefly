@@ -33,6 +33,21 @@ module.exports = {
         );
         const prefix = guildData.prefix || client.config.defaultPrefix || '$';
 
+        // AFK auto-clear & mention notification
+        const ownAfk = await client.db.afk.get(message.guild.id, message.author.id).catch(() => null);
+        if (ownAfk) {
+            await client.db.afk.clear(message.guild.id, message.author.id).catch(() => null);
+            await message.reply(`Welcome back ${message.author}! I removed your AFK status.`).catch(() => null);
+        }
+        if (message.mentions?.users?.size > 0) {
+            const ids = [...message.mentions.users.keys()].filter((id) => id !== message.author.id);
+            const afkMatches = await client.db.afk.getMany(message.guild.id, ids).catch(() => []);
+            if (afkMatches.length > 0) {
+                const lines = afkMatches.map((a) => `<@${a.user_id}> is AFK: **${a.reason}** (<t:${Math.floor(new Date(a.since).getTime() / 1000)}:R>)`);
+                await message.reply(lines.join('\n')).catch(() => null);
+            }
+        }
+
         // Counting Game channel handling (from Jupiter79/Firefly main)
         if (guildData.counting_channel && guildData.counting_channel === message.channel.id) {
             const lang = Lang.getEventTranslation('countingGame', guildData.language) || {};
@@ -124,6 +139,7 @@ module.exports = {
                         };
                         try {
                             await cmd.run(message, args, ctx);
+                            client.db.commandUsage.record(commandName, message.guild.id, message.author.id, false).catch(() => null);
                         } catch (err) {
                             console.error(`[PrefixCommand Error] ${prefix}${commandName}:`, err);
                             await message.reply('There was an error while executing this command!').catch(() => null);

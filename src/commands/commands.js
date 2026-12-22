@@ -39,9 +39,14 @@ async function createCustomCommand(guildId, rawName, response, ctx) {
     if (existing) {
         return { content: 'This command already exists!' };
     }
-    const count = await ctx.db.commands.countByGuild(guildId);
-    if (count >= MAX_COMMANDS) {
-        return { content: `You can't create more than ${MAX_COMMANDS} custom commands!` };
+    const isPremium = Boolean(ctx.guildData?.premium);
+    if (!isPremium) {
+        const count = await ctx.db.commands.countByGuild(guildId);
+        if (count >= MAX_COMMANDS) {
+            return {
+                content: `Free servers can create up to ${MAX_COMMANDS} custom commands! Upgrade to **Firefly Premium** (\`/premium\`) for **unlimited** custom commands!`,
+            };
+        }
     }
     await ctx.db.commands.create(guildId, name, response);
     return { content: `The command \`!${name}\` with the response \`${response}\` has been successfully added!` };

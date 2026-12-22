@@ -1,6 +1,6 @@
 'use strict';
 
-const { Events, MessageFlags } = require('discord.js');
+const { Events, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { hasCommandPermission, safeReply } = require('../utils/discord');
 const Lang = require('../lang');
 
@@ -18,6 +18,38 @@ module.exports = {
             return;
         }
 
+        // Persistent Giveaway Entry button
+        if (interaction.isButton() && interaction.customId === 'gw_enter') {
+            const res = await client.db.giveaways.toggleEntry(interaction.message.id, interaction.user.id);
+            if (!res.found) {
+                await interaction.reply({ content: 'This giveaway no longer exists.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+            if (res.ended) {
+                await interaction.reply({ content: 'This giveaway has already ended!', flags: MessageFlags.Ephemeral });
+                return;
+            }
+            const row = new ActionRowBuilder().addComponents(
+                new ButtonBuilder()
+                    .setCustomId('gw_enter')
+                    .setLabel(`Enter (${res.count})`)
+                    .setEmoji('🎉')
+                    .setStyle(ButtonStyle.Primary)
+            );
+            const origEmbed = interaction.message.embeds[0]?.toJSON();
+            if (origEmbed?.description) {
+                origEmbed.description = origEmbed.description.replace(/\*\*Entries:\*\* \d+/, `**Entries:** ${res.count}`);
+                await interaction.message.edit({ embeds: [origEmbed], components: [row] }).catch(() => null);
+            } else {
+                await interaction.message.edit({ components: [row] }).catch(() => null);
+            }
+            await interaction.reply({
+                content: res.joined ? '🎉 You entered the giveaway! Good luck!' : 'You left the giveaway.',
+                flags: MessageFlags.Ephemeral,
+            });
+            return;
+        }
+
         if (!interaction.isChatInputCommand()) return;
 
         const command = client.commands.get(interaction.commandName);
@@ -26,7 +58,6 @@ module.exports = {
             return;
         }
 
-        // Check bot-level ban
         if (client.db.bans.isBanned(interaction.user.id)) {
             await safeReply(interaction, {
                 content: 'You are banned from using Firefly!',
@@ -45,6 +76,9 @@ module.exports = {
                 client.config.defaultPrefix || '$'
             );
             guildData = ensured.guild;
+            if (guildData?.premium && guildData.premium_expires_at && new Date(guildData.premium_expires_at).getTime() <= Date.now()) {
+                guildData = await client.db.guilds.setPremium(interaction.guild.id, { premium: false });
+            }
         }
 
         const allowed = hasCommandPermission({
@@ -85,6 +119,7 @@ module.exports = {
 
         try {
             await command.execute(interaction, ctx);
+            client.db.commandUsage.record(interaction.commandName, interaction.guildId, interaction.user.id, true).catch(() => null);
             if (!rank || rank === 'guest') {
                 await client.loggerService.logEvent(
                     interaction.inGuild() ? 1 : 3,

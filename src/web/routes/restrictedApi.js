@@ -1,356 +1,352 @@
 'use strict';
 
 const express = require('express');
-const { ChannelType, PermissionFlagsBits } = require('discord.js');
+const { ChannelType, PermissionFlagsBits, REST, Routes } = require('discord.js');
+const Lang = require('../../lang');
 
 const RANKS = [
-    { id: 1, name: 'superadmin', fullName: '⚡ superadmin', color: '#fe019a' },
-    { id: 2, name: 'admin', fullName: '🛡️ admin', color: 'red' },
-    { id: 3, name: 'coadmin', fullName: '🔧 Co-Admin', color: 'orange' },
-    { id: 4, name: 'mod', fullName: '⚔️ moderator', color: '#0062ff' },
-    { id: 5, name: 'guest', fullName: '🐸 guest', color: 'lime' },
+    { id: 1, name: 'superadmin', fullName: 'Superadmin', color: '#ec4899' },
+    { id: 2, name: 'admin', fullName: 'Admin', color: '#ef4444' },
+    { id: 3, name: 'coadmin', fullName: 'Co-Admin', color: '#f59e0b' },
+    { id: 4, name: 'mod', fullName: 'Moderator', color: '#3b82f6' },
+    { id: 5, name: 'guest', fullName: 'Guest', color: '#10b981' },
 ];
 
-const RankId = {
-    SUPER_ADMIN: 1,
-    ADMIN: 2,
-    CO_ADMIN: 3,
-    MOD: 4,
-    GUEST: 5,
-};
-
-function getRankObj(name) {
-    return RANKS.find((r) => r.name === name) || RANKS[RANKS.length - 1];
-}
-
-function isPermitted(currentRank, requiredRankId) {
-    return getRankObj(currentRank).id <= requiredRankId;
-}
+const getRankObj = (name) => RANKS.find((r) => r.name === name) || RANKS[RANKS.length - 1];
+const isPermitted = (currentRank, requiredId) => getRankObj(currentRank).id <= requiredId;
 
 module.exports = (client) => {
     const router = express.Router();
-
     const requireRank = (requiredId) => (req, res, next) => {
         if (isPermitted(res.locals.rank, requiredId)) return next();
-        return res.json({ status: 401, error: 'Unauthorized! (no permission)' });
+        return res.status(403).json({ status: 403, error: 'Insufficient permission' });
     };
 
-    router.get('/', (req, res) => {
-        res.json({ status: 200, msg: 'Firefly Restricted API', routes: '/routes' });
-    });
-
-    router.get('/routes', (req, res) => {
-        const routes = router.stack
-            .filter((layer) => layer.route != null)
-            .map((layer) => ({
-                path: '/api' + layer.route.path,
-                method: Object.keys(layer.route.methods)[0].toUpperCase(),
-            }));
-        res.json({ status: 200, routes });
-    });
-
-    router.get('/ranks', (req, res) => {
-        res.json({ status: 200, ranks: RANKS });
-    });
-
-    router.get('/rank', (req, res) => {
-        const r = getRankObj(res.locals.rank);
-        res.json({ rank: res.locals.rank, fullName: r.fullName, color: r.color });
-    });
-
     router.get('/session', async (req, res) => {
+        const rankObj = getRankObj(res.locals.rank);
+        const session = await client.db.webSessions.getById(res.locals.session_id).catch(() => null);
+        res.json({
+            discord_id: res.locals.discord_id,
+            discord_tag: session?.discord_tag || 'Owner',
+            discord_avatar: session?.discord_avatar_hash
+                ? `https://cdn.discordapp.com/avatars/${session.discord_id}/${session.discord_avatar_hash}.png`
+                : client.user?.displayAvatarURL() || null,
+            rank: res.locals.rank,
+            rankInfo: rankObj,
+        });
+    });
+
+    router.get('/overview', async (req, res) => {
         try {
-            const session = await client.db.webSessions.getById(res.locals.session_id);
-            if (!session) return res.status(401).json({ status: 401, error: 'Session not found' });
+            const [
+                guildRows,
+                statsRows,
+                bansRows,
+                activeGiveaways,
+                activeReminders,
+                usageAnalytics,
+            ] = await Promise.all([
+                client.db.guilds.listAll(),
+                client.db.stats.listAll(),
+                client.db.bans.list(),
+                client.db.giveaways.countActiveAll(),
+                client.db.reminders.countActiveAll(),
+                client.db.commandUsage.getAnalytics(),
+            ]);
+
+            const byId = new Map(guildRows.map((g) => [g.id, g]));
+            let totalMembers = 0;
+            let totalChannels = 0;
+            let premiumGuilds = 0;
+            let adminCount = 0;
+            let nonAdminCount = 0;
+            const langMap = {};
+            const sizeBuckets = { '<10': 0, '10-49': 0, '50-199': 0, '200-999': 0, '1000+': 0 };
+
+            for (const guild of client.guilds.cache.values()) {
+                totalMembers += guild.memberCount || 0;
+                totalChannels += guild.channels.cache.size || 0;
+                const hasAdmin = guild.members.me?.permissions.has(PermissionFlagsBits.Administrator);
+                if (hasAdmin) adminCount++;
+                else nonAdminCount++;
+
+                const dbG = byId.get(guild.id);
+                if (dbG?.premium) premiumGuilds++;
+                const langCode = dbG?.language || 'en';
+                langMap[langCode] = (langMap[langCode] || 0) + 1;
+
+                const mc = guild.memberCount || 0;
+                if (mc < 10) sizeBuckets['<10']++;
+                else if (mc < 50) sizeBuckets['10-49']++;
+                else if (mc < 200) sizeBuckets['50-199']++;
+                else if (mc < 1000) sizeBuckets['200-999']++;
+                else sizeBuckets['1000+']++;
+            }
+
+            const languageDistribution = Object.entries(langMap)
+                .map(([code, count]) => ({ code, name: Lang.getLanguageDisplayName(code), count }))
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 10);
+
             res.json({
-                discord_id: session.discord_id,
-                discord_tag: session.discord_tag,
-                discord_avatar: session.discord_avatar_hash
-                    ? `https://cdn.discordapp.com/avatars/${session.discord_id}/${session.discord_avatar_hash}.png`
-                    : null,
+                bot: {
+                    tag: client.user?.tag,
+                    id: client.user?.id,
+                    avatar: client.user?.displayAvatarURL(),
+                    version: client.config.version,
+                    ping: Math.round(client.ws.ping),
+                    uptimeMs: client.uptime || 0,
+                    commandCount: client.commands.size,
+                    intents: client.intentFlags,
+                },
+                totals: {
+                    guilds: client.guilds.cache.size,
+                    totalMembers,
+                    totalChannels,
+                    premiumGuilds,
+                    activeBans: bansRows.length,
+                    activeGiveaways,
+                    activeReminders,
+                    commandsTotal: usageAnalytics.totals.total,
+                    commands24h: usageAnalytics.totals.last24h,
+                    commands7d: usageAnalytics.totals.last7d,
+                    slashCount: usageAnalytics.totals.slash_count,
+                    prefixCount: usageAnalytics.totals.prefix_count,
+                },
+                charts: {
+                    guildGrowth: statsRows.slice(-60),
+                    topCommands: usageAnalytics.topCommands,
+                    dailyCommands: usageAnalytics.dailyCommands,
+                    languageDistribution,
+                    guildSizeBuckets: sizeBuckets,
+                    adminPermRatio: { admin: adminCount, noAdmin: nonAdminCount },
+                },
             });
         } catch (err) {
-            console.error('[RestrictedAPI /session]', err);
-            res.status(500).json({ status: 500, error: 'Database error' });
+            console.error('[AdminAPI /overview]', err);
+            res.status(500).json({ error: err.message });
         }
-    });
-
-    router.get('/embeds', requireRank(RankId.MOD), async (req, res) => {
-        const embeds = await client.db.embedCreations.listAll();
-        res.json({ status: 200, embeds });
-    });
-
-    router.get('/embeds/:key/data', requireRank(RankId.MOD), async (req, res) => {
-        const record = await client.db.embedCreations.getByKey(req.params.key);
-        if (!record) return res.json({ status: 1, error: 'Invalid creation-key entered!' });
-        res.json(record.sent_data || {});
-    });
-
-    router.delete('/sessions', requireRank(RankId.SUPER_ADMIN), async (req, res) => {
-        const count = await client.db.webSessions.deleteAll();
-        res.json({ status: 200, count });
-    });
-
-    router.post('/shutdown', requireRank(RankId.ADMIN), (req, res) => {
-        console.log(`[SHUTDOWN] BY: ${res.locals.discord_id}`);
-        res.json({ status: 200, msg: 'Shutdown initiated!' });
-        setTimeout(() => client.shutdown().then(() => process.exit(0)), 500);
-    });
-
-    router.post('/restart', requireRank(RankId.ADMIN), (req, res) => {
-        console.log(`[RESTART] BY: ${res.locals.discord_id}`);
-        res.json({ status: 200, msg: 'Restart initiated!' });
-        setTimeout(() => process.exit(1), 500);
-    });
-
-    router.post('/reload', requireRank(RankId.CO_ADMIN), (req, res) => {
-        client.reloadCommands();
-        res.json({ status: 200, msg: 'All commands have been reloaded!' });
     });
 
     router.get('/guilds', async (req, res) => {
         const rows = await client.db.guilds.listAll();
         const byId = new Map(rows.map((r) => [r.id, r]));
-        const guilds = [];
-        for (const guild of client.guilds.cache.values()) {
+        const guilds = [...client.guilds.cache.values()].map((guild) => {
             const dbGuild = byId.get(guild.id);
-            if (!dbGuild) continue;
             const owner = client.users.cache.get(guild.ownerId);
-            guilds.push({
+            return {
                 id: guild.id,
                 name: guild.name,
                 owner: owner ? owner.tag : guild.ownerId,
-                adminPerm: guild.members.me
-                    ? guild.members.me.permissions.has(PermissionFlagsBits.Administrator)
-                    : null,
-                icon: guild.iconURL(),
+                adminPerm: Boolean(guild.members.me?.permissions.has(PermissionFlagsBits.Administrator)),
+                icon: guild.iconURL({ size: 64 }),
                 memberCount: guild.memberCount,
-                created_at: guild.createdTimestamp,
-                prefix: dbGuild.prefix || 'Not found',
-                premium: Boolean(dbGuild.premium),
-            });
-        }
+                createdAt: guild.createdTimestamp,
+                prefix: dbGuild?.prefix || '$',
+                language: dbGuild?.language || 'en',
+                premium: Boolean(dbGuild?.premium),
+                premiumType: dbGuild?.premium_type || null,
+                premiumExpiresAt: dbGuild?.premium_expires_at || null,
+                premiumNote: dbGuild?.premium_note || '',
+                embedColor: dbGuild?.embed_color || null,
+            };
+        });
+        guilds.sort((a, b) => Number(b.premium) - Number(a.premium) || b.memberCount - a.memberCount);
         res.json(guilds);
     });
 
-    router.get('/guilds/:guild_id', requireRank(RankId.MOD), async (req, res) => {
-        if (!/^\d+$/.test(req.params.guild_id)) {
-            return res.json({ status: 1, error: 'The guild id must be a number!' });
+    router.post('/guilds/:guild_id/premium', requireRank(2), async (req, res) => {
+        const guildId = req.params.guild_id;
+        const { premium, type = 'lifetime', days = null, note = '' } = req.body || {};
+        await client.db.guilds.ensure(guildId, client.config.defaultPrefix || '$');
+        let expiresAt = null;
+        if (premium && type === 'timed') {
+            const d = Number(days);
+            if (!Number.isFinite(d) || d <= 0) {
+                return res.status(400).json({ error: 'days must be a positive number for timed premium' });
+            }
+            expiresAt = new Date(Date.now() + d * 86_400_000);
         }
-        try {
-            const guild = await client.guilds.fetch(req.params.guild_id);
-            const owner = await guild.fetchOwner();
-            res.json({
-                status: 200,
-                guild: {
-                    name: guild.name,
-                    owner: owner.user.tag,
-                    icon: guild.iconURL(),
-                    memberCount: guild.memberCount,
-                    created: guild.createdAt,
-                },
-            });
-        } catch {
-            res.json({ status: 2, error: 'No guild was found!' });
-        }
+        const updated = await client.db.guilds.setPremium(guildId, {
+            premium: Boolean(premium),
+            type: premium ? type : null,
+            expiresAt,
+            note: premium ? String(note || `Granted via Admin Panel by ${res.locals.discord_id}`) : null,
+        });
+        await client.loggerService.logEvent(
+            6,
+            `[Premium] ${premium ? 'Granted' : 'Revoked'} ${type} on guild ${guildId}`
+        );
+        res.json({ status: 200, guild: updated });
     });
 
-    router.get('/guilds/:guild_id/invite', requireRank(RankId.MOD), async (req, res) => {
-        if (!/^\d+$/.test(req.params.guild_id)) {
-            return res.json({ status: 1, error: 'The guild id must be a number!' });
-        }
+    router.get('/guilds/:guild_id/invite', requireRank(4), async (req, res) => {
         const guild = client.guilds.cache.get(req.params.guild_id);
-        if (!guild) return res.json({ status: 2, error: 'No guild was found!' });
+        if (!guild) return res.status(404).json({ error: 'Guild not found' });
         try {
             const invites = await guild.invites.fetch();
-            if (invites.size > 0) {
-                return res.json({ status: 200, invite: invites.first().url });
-            }
-            const firstChannel = guild.channels.cache.find((c) => c.type === ChannelType.GuildText);
-            if (!firstChannel) return res.json({ status: 3, error: 'No text channel found!' });
-            const invite = await firstChannel.createInvite({ maxUses: 1, unique: true });
+            if (invites.size > 0) return res.json({ status: 200, invite: invites.first().url });
+            const ch = guild.channels.cache.find((c) => c.type === ChannelType.GuildText);
+            if (!ch) return res.status(400).json({ error: 'No text channel available' });
+            const invite = await ch.createInvite({ maxUses: 1, unique: true });
             res.json({ status: 200, invite: invite.url });
         } catch {
-            res.json({ status: 3, error: 'An invite could not be generated due to insufficient permissions!' });
+            res.status(403).json({ error: 'Insufficient permissions to create invite' });
         }
     });
 
-    router.get('/users/:user_id', requireRank(RankId.MOD), async (req, res) => {
-        if (!/^\d+$/.test(req.params.user_id)) {
-            return res.json({ status: 1, error: 'The user id must be a number!' });
+    // --- Broadcast (Mass Message) ---
+    router.get('/broadcast/presets', requireRank(2), async (req, res) => {
+        res.json(await client.db.broadcastPresets.list());
+    });
+
+    router.post('/broadcast/presets', requireRank(2), async (req, res) => {
+        const { slug, name, title, message, color, footer } = req.body || {};
+        if (!slug || !name || !title || !message) {
+            return res.status(400).json({ error: 'slug, name, title, and message are required' });
+        }
+        const safeSlug = String(slug).toLowerCase().replace(/[^a-z0-9-_]/g, '-').slice(0, 64);
+        const row = await client.db.broadcastPresets.upsert({
+            slug: safeSlug,
+            name,
+            title,
+            message,
+            color: color || '#5865F2',
+            footer: footer || 'Firefly Bot',
+        });
+        res.json({ status: 200, preset: row });
+    });
+
+    router.delete('/broadcast/presets/:id', requireRank(2), async (req, res) => {
+        const ok = await client.db.broadcastPresets.delete(Number(req.params.id));
+        res.json({ status: ok ? 200 : 404 });
+    });
+
+    router.get('/broadcast/status', requireRank(2), (req, res) => {
+        res.json(client.broadcastService.getStatus());
+    });
+
+    router.get('/broadcast/history', requireRank(2), async (req, res) => {
+        res.json(await client.db.broadcastLogs.list(30));
+    });
+
+    router.post('/broadcast/send', requireRank(1), async (req, res) => {
+        const { targetMode, guildId, channelId, title, message, color, footer, presetSlug, dryRun } = req.body || {};
+        if (!title || !message) {
+            return res.status(400).json({ error: 'title and message are required' });
         }
         try {
-            const user = await client.users.fetch(req.params.user_id);
-            res.json({
-                status: 200,
-                user: {
-                    id: user.id,
-                    tag: user.tag,
-                    avatar: user.displayAvatarURL(),
-                    created: user.createdAt,
-                },
+            const status = await client.broadcastService.startBroadcast({
+                targetMode: targetMode || 'single',
+                guildId,
+                channelId,
+                title,
+                message,
+                color: color || '#5865F2',
+                footer: footer || 'Firefly Bot',
+                presetSlug: presetSlug || null,
+                dryRun: Boolean(dryRun),
+                initiatedBy: res.locals.discord_id,
             });
-        } catch {
-            res.json({ status: 400, error: 'No user was found!' });
+            res.json({ status: 200, broadcast: status });
+        } catch (err) {
+            res.status(409).json({ error: err.message });
         }
     });
 
-    router.get('/bans', async (req, res) => {
+    router.post('/broadcast/cancel', requireRank(1), (req, res) => {
+        const cancelled = client.broadcastService.cancel();
+        res.json({ status: 200, cancelled });
+    });
+
+    // --- Bans ---
+    router.get('/bans', requireRank(4), async (req, res) => {
         res.json(await client.db.bans.list());
     });
 
-    router.put('/bans', requireRank(RankId.MOD), async (req, res) => {
+    router.post('/bans', requireRank(4), async (req, res) => {
         const { user_id, reason, permanent } = req.body || {};
-        if (typeof user_id !== 'string') return res.json({ status: 0, error: 'No user-id was defined!' });
-        try {
-            await client.users.fetch(user_id);
-        } catch {
-            return res.json({ status: 1, error: 'Invalid user-id entered!' });
-        }
-        if (typeof reason !== 'string') return res.json({ status: 2, error: 'A reason needs to be defined!' });
-        if (typeof permanent !== 'boolean') return res.json({ status: 6, error: 'Permanent is not a boolean!' });
-        if (permanent && !isPermitted(res.locals.rank, RankId.CO_ADMIN)) {
-            return res.json({ status: 4, error: 'Only a co-admin, admin or superadmin can permanently ban!' });
-        }
-
-        const result = await client.db.bans.add(user_id, res.locals.discord_id, reason, permanent);
-        if (!result.ok) return res.json({ status: 5, error: 'User is already banned!' });
-        res.json({ status: 200, msg: 'User successfully banned!' });
+        if (!user_id || !reason) return res.status(400).json({ error: 'user_id and reason are required' });
+        const result = await client.db.bans.add(String(user_id), res.locals.discord_id, String(reason), Boolean(permanent));
+        if (!result.ok) return res.status(409).json({ error: 'User is already banned' });
+        res.json({ status: 200, ban: result.row });
     });
 
-    router.delete('/bans/:user_id', requireRank(RankId.MOD), async (req, res) => {
-        const userId = req.params.user_id;
-        if (!userId) return res.json({ status: 0, error: 'No user-id was defined!' });
-        const onlyNonPermanent = res.locals.rank !== 'superadmin';
-        const removed = await client.db.bans.remove(userId, { onlyNonPermanent });
-        if (!removed) {
-            return res.json({
-                status: 2,
-                error: onlyNonPermanent ? 'The ban is either permanent or no user was found!' : 'No user was found!',
-            });
-        }
-        res.json({
-            status: 200,
-            msg: onlyNonPermanent ? 'User successfully unbanned!' : 'User successfully super-admin unbanned!',
+    router.delete('/bans/:user_id', requireRank(4), async (req, res) => {
+        const removed = await client.db.bans.remove(req.params.user_id, {
+            onlyNonPermanent: res.locals.rank !== 'superadmin',
         });
+        if (!removed) return res.status(404).json({ error: 'Ban not found or requires superadmin' });
+        res.json({ status: 200 });
     });
 
-    router.get('/stats', async (req, res) => {
-        res.json(await client.db.stats.listAll());
-    });
-
-    router.get('/team', requireRank(RankId.MOD), async (req, res) => {
+    // --- Team ---
+    router.get('/team', requireRank(4), async (req, res) => {
         const rows = await client.db.team.listAll();
         rows.sort((a, b) => getRankObj(a.rank).id - getRankObj(b.rank).id);
         res.json(rows);
     });
 
-    router.post('/team/update', requireRank(RankId.ADMIN), async (req, res) => {
-        if (!Array.isArray(req.body) || req.body.length === 0) {
-            return res.json({ status: 100, error: 'No changes were made!' });
+    router.post('/team', requireRank(1), async (req, res) => {
+        const { user_id, note, rank } = req.body || {};
+        if (!user_id || !RANKS.some((r) => r.name === rank)) {
+            return res.status(400).json({ error: 'Valid user_id and rank are required' });
         }
-        const validRanks = [...RANKS.map((r) => r.name), 'delete'];
-        if (req.body.some((x) => !validRanks.includes(x.rank))) {
-            return res.json({ status: 400, error: 'Tried to apply invalid rank!' });
-        }
-
-        const currentTeam = await client.db.team.listAll();
-        const superadminIds = currentTeam.filter((t) => t.rank === 'superadmin').map((t) => t.user_id);
-        const adminIds = currentTeam.filter((t) => t.rank === 'admin').map((t) => t.user_id);
-        const reqIds = req.body.map((x) => x.user_id);
-
-        if (
-            (reqIds.some((id) => superadminIds.includes(id)) || req.body.some((x) => x.rank === 'superadmin')) &&
-            res.locals.rank !== 'superadmin'
-        ) {
-            return res.json({ status: 401, error: 'You cannot recruit/modify/kick a superadmin!' });
-        }
-        if (
-            (reqIds.some((id) => adminIds.includes(id)) || req.body.some((x) => x.rank === 'admin')) &&
-            res.locals.rank !== 'superadmin'
-        ) {
-            return res.json({ status: 401, error: 'Only a superadmin can recruit/modify/kick admins!' });
-        }
-        if (req.body.some((x) => x.rank !== 'delete' && (x.note == null || String(x.note).length >= 100))) {
-            return res.json({ status: 401, error: 'Too long note!' });
-        }
-
-        for (const item of req.body) {
-            if (item.rank === 'delete') {
-                await client.db.team.delete(item.user_id);
-            } else {
-                await client.db.team.upsert(item.user_id, item.note, item.rank);
-            }
-        }
-        res.json({ status: 200 });
+        const row = await client.db.team.upsert(String(user_id), String(note || ''), rank);
+        res.json({ status: 200, member: row });
     });
 
-    router.get('/premium/tokens', requireRank(RankId.ADMIN), async (req, res) => {
-        const tokens = await client.db.premium.listTokens();
+    router.delete('/team/:user_id', requireRank(1), async (req, res) => {
+        const ok = await client.db.team.delete(req.params.user_id);
+        res.json({ status: ok ? 200 : 404 });
+    });
+
+    // --- Premium Tokens ---
+    router.get('/premium/tokens', requireRank(2), async (req, res) => {
+        res.json(await client.db.premium.listTokens());
+    });
+
+    router.post('/premium/tokens/generate', requireRank(1), async (req, res) => {
+        const count = Math.min(25, Math.max(1, Number(req.body?.count || 5)));
+        const tokens = await client.db.premium.generateTokens(count);
         res.json({ status: 200, tokens });
     });
 
-    router.post('/premium/tokens/generate', requireRank(RankId.SUPER_ADMIN), async (req, res) => {
-        const tokens = await client.db.premium.generateTokens(10);
-        res.json({ status: 200, msg: `${tokens.length} new tokens have been generated!`, tokens });
+    // --- Logs & Controls ---
+    router.get('/logs', requireRank(4), async (req, res) => {
+        res.json(await client.db.log.listAll(200));
     });
 
-    router.get('/web/requests', requireRank(RankId.ADMIN), async (req, res) => {
-        const rows = await client.db.webRequests.summaryByIp(500);
-        res.json({
-            status: 200,
-            requests: rows.map((x) => ({
-                ip: x.ip.startsWith('::ffff:') ? x.ip.slice(7) : x.ip,
-                requests: x.requests,
-            })),
-        });
+    router.post('/reload', requireRank(3), (req, res) => {
+        const count = client.reloadCommands();
+        res.json({ status: 200, msg: `Reloaded ${count} commands` });
     });
 
-    router.get('/web/requests/:ip', requireRank(RankId.SUPER_ADMIN), async (req, res) => {
-        const visits = await client.db.webRequests.visitsByIp(req.params.ip, 500);
-        if (visits.length === 0) return res.json({ status: 0, error: 'No requests were found!' });
-        res.json({ status: 200, visits });
-    });
-
-    router.get('/ipinfo/:ip', requireRank(RankId.ADMIN), async (req, res) => {
-        try {
-            const response = await fetch(
-                `https://ipinfo.io/${encodeURIComponent(req.params.ip)}/json?token=${encodeURIComponent(client.config.apis.hostio)}`,
-                { signal: AbortSignal.timeout(7000) }
-            );
-            const body = await response.json();
-            if (!response.ok || body.error) return res.json({ status: 0, error: 'Invalid IP-address!' });
-            res.json({ status: 200, info: body });
-        } catch {
-            res.json({ status: 0, error: 'Invalid IP-address!' });
+    router.post('/sync-db', requireRank(2), async (req, res) => {
+        let added = 0;
+        for (const g of client.guilds.cache.values()) {
+            const { created } = await client.db.guilds.ensure(g.id, client.config.defaultPrefix || '$');
+            if (created) added++;
         }
+        await client.db.stats.add(client.guilds.cache.size);
+        await client.db.reloadCache();
+        res.json({ status: 200, msg: `Synced ${client.guilds.cache.size} live guilds (${added} new)` });
     });
 
-    router.get('/ip/blacklist', requireRank(RankId.ADMIN), async (req, res) => {
-        res.json(await client.db.webBlacklist.listAll());
+    router.post('/deploy-commands', requireRank(1), async (req, res) => {
+        const body = [...client.commands.values()]
+            .filter((c) => c.data && typeof c.data.toJSON === 'function')
+            .map((c) => c.data.toJSON());
+        const rest = new REST({ version: '10' }).setToken(client.config.discord.token);
+        const data = await rest.put(Routes.applicationCommands(client.config.discord.clientId), { body });
+        res.json({ status: 200, msg: `Deployed ${data.length} global slash commands` });
     });
 
-    router.put('/ip/blacklist', requireRank(RankId.ADMIN), async (req, res) => {
-        const { ip, reason } = req.body || {};
-        if (typeof ip !== 'string' || typeof reason !== 'string') {
-            return res.json({ status: 0, error: 'No IP or reason provided!' });
-        }
-        const result = await client.db.webBlacklist.add(ip, reason);
-        if (!result.ok) return res.json({ status: 1, error: 'IP is already on the blacklist!' });
-        res.json({ status: 200, msg: 'Successfully added the IP-address to the blacklist!' });
+    router.post('/restart', requireRank(1), (req, res) => {
+        res.json({ status: 200, msg: 'Restarting Firefly...' });
+        setTimeout(() => process.exit(1), 400);
     });
 
-    router.delete('/ip/blacklist', requireRank(RankId.ADMIN), async (req, res) => {
-        const { ip } = req.body || {};
-        if (typeof ip !== 'string') return res.json({ status: 0, error: 'No IP provided!' });
-        const removed = await client.db.webBlacklist.remove(ip);
-        if (!removed) return res.json({ status: 1, error: 'IP is not on blacklist!' });
-        res.json({ status: 200, msg: 'IP successfully removed from blacklist' });
-    });
-
-    router.use((req, res) => {
-        res.status(404).json({ status: 404, error: 'Not found' });
-    });
-
+    router.use((req, res) => res.status(404).json({ status: 404, error: 'Not found' }));
     return router;
 };

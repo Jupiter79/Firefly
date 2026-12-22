@@ -1,6 +1,6 @@
 {
   "note": "Only Sergio Huainigg is permitted to edit or modify the following content!",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "discord": {
     "clientId": "912462229327187978",
     "presence": {
@@ -19,8 +19,8 @@
   "supportServerURL": "https://discord.gg/yd5fQWxUrC",
   "voteURL": "https://top.gg/bot/912462229327187978/vote",
   "premiumURL": "Please contact the owner of this bot to buy premium!",
-  "privacyPolicyURL": "http://localhost:8080/privacy",
-  "tosURL": "http://localhost:8080/tos",
+  "privacyPolicyURL": "https://discord.com/privacy",
+  "tosURL": "https://discord.com/terms",
   "apis": {
     "hostio": "",
     "openweather": "",

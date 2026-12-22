@@ -20,9 +20,7 @@ function parseCookieHeader(header) {
     for (const part of String(header).split(';')) {
         const idx = part.indexOf('=');
         if (idx === -1) continue;
-        const k = part.slice(0, idx).trim();
-        const v = part.slice(idx + 1).trim();
-        out[k] = decodeURIComponent(v);
+        out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
     }
     return out;
 }
@@ -50,38 +48,26 @@ function attachSocket(httpServer, client) {
                 const session = await client.db.webSessions.getById(String(sessionId));
                 if (session) authorized = true;
             }
-            if (!authorized && isLocal) {
-                authorized = true;
-            }
+            if (!authorized && isLocal) authorized = true;
             if (!authorized) {
                 socket.disconnect(true);
                 return;
             }
 
-            const sendAll = async () => {
-                const logs = await client.db.log.listAll(500);
-                const today = new Date();
-                const h24 = client.guilds.cache.filter((g) => {
-                    const joined = g.members.me?.joinedAt;
-                    if (!joined) return false;
-                    return (
-                        joined.getDate() === today.getDate() &&
-                        joined.getMonth() === today.getMonth() &&
-                        joined.getFullYear() === today.getFullYear()
-                    );
-                }).size;
+            const sendInitial = async () => {
+                const logs = await client.db.log.listAll(200);
                 socket.emit('newLog', {
                     count: logs.length,
                     guildCount: client.guilds.cache.size,
-                    h24,
                     commands: logs,
                 });
+                if (client.broadcastService) {
+                    socket.emit('broadcastProgress', client.broadcastService.getStatus());
+                }
             };
 
-            await sendAll();
-            socket.on('loadAll', () => {
-                sendAll().catch(() => null);
-            });
+            await sendInitial();
+            socket.on('loadAll', () => sendInitial().catch(() => null));
         } catch {
             socket.disconnect(true);
         }
@@ -109,25 +95,20 @@ function attachSocket(httpServer, client) {
                 totalMb: Number(totalMb.toFixed(2)),
                 usedMb: Number(usedMb.toFixed(2)),
             },
-            network: { in: 0, out: 0 },
+            ping: Math.round(client.ws.ping),
+            uptimeMs: client.uptime || 0,
+            guilds: client.guilds.cache.size,
         });
     }, 1000);
     if (typeof statsTimer.unref === 'function') statsTimer.unref();
 
     return {
         io,
+        emit(event, payload) {
+            io.emit(event, payload);
+        },
         emitLog(row) {
-            const today = new Date();
-            const h24 = client.guilds.cache.filter((g) => {
-                const joined = g.members.me?.joinedAt;
-                if (!joined) return false;
-                return (
-                    joined.getDate() === today.getDate() &&
-                    joined.getMonth() === today.getMonth() &&
-                    joined.getFullYear() === today.getFullYear()
-                );
-            }).size;
-            io.emit('newLog', { count: 1, commands: [row], h24 });
+            io.emit('newLog', { count: 1, commands: [row] });
         },
         close() {
             clearInterval(statsTimer);
