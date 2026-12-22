@@ -18,9 +18,4 @@ module.exports = {
         const rtt = Date.now() - interaction.createdTimestamp;
         await interaction.reply(`Pong! \`${rtt}ms\` (WebSocket: \`${wsPing}ms\`)`);
     },
-    async run(message, args, ctx) {
-        const wsPing = Math.round(ctx.client.ws.ping);
-        const rtt = Date.now() - message.createdTimestamp;
-        await message.reply(`Pong! \`${rtt}ms\` (WebSocket: \`${wsPing}ms\`)`);
-    },
 };

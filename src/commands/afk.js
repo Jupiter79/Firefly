@@ -24,9 +24,4 @@ module.exports = {
         await ctx.db.afk.set(interaction.guild.id, interaction.user.id, reason);
         await interaction.reply(`💤 ${interaction.user}, I set your AFK status: **${reason}**`);
     },
-    async run(message, args, ctx) {
-        const reason = args.join(' ').trim() || 'AFK';
-        await ctx.db.afk.set(message.guild.id, message.author.id, reason);
-        await message.reply(`💤 ${message.author}, I set your AFK status: **${reason}**`);
-    },
 };

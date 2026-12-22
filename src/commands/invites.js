@@ -46,21 +46,4 @@ module.exports = {
             });
         }
     },
-    async run(message, args) {
-        let user = message.author;
-        if (args[0]) {
-            const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-            if (!member) {
-                await message.reply(`${args[0]} is not a valid member!`);
-                return;
-            }
-            user = member.user;
-        }
-        try {
-            const embed = await buildInvitesEmbed(message.guild, user);
-            await message.reply({ embeds: [embed] });
-        } catch {
-            await message.reply('I cannot fetch the invites of this server! Check the permissions my role has.');
-        }
-    },
 };

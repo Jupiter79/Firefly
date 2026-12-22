@@ -35,19 +35,4 @@ module.exports = {
         const noBanner = ctx.translation?.no_banner || 'This user has no banner set!';
         await interaction.reply({ content: noBanner, flags: MessageFlags.Ephemeral });
     },
-    async run(message, args, ctx) {
-        const target = message.mentions.users.first();
-        if (!target) {
-            await message.reply('You have to mention a user!');
-            return;
-        }
-        const user = await target.fetch(true);
-        const bannerUrl = user.bannerURL({ size: 2048 });
-        if (bannerUrl) {
-            await message.reply(bannerUrl);
-            return;
-        }
-        const noBanner = ctx.translation?.no_banner || 'This user has no banner set!';
-        await message.reply(noBanner);
-    },
 };

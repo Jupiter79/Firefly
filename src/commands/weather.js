@@ -62,9 +62,4 @@ module.exports = {
         );
         await interaction.editReply(payload);
     },
-    async run(message, args, ctx) {
-        const payload = await buildWeatherPayload(args.join(' '), ctx.config.apis.openweather);
-        if (payload.embeds) await message.channel.send(payload);
-        else await message.reply(payload);
-    },
 };

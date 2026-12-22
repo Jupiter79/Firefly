@@ -42,32 +42,4 @@ module.exports = {
             });
         }
     },
-    async run(message, args) {
-        if (!args[0]) {
-            await message.reply('You have to enter an amount!');
-            return;
-        }
-        const amount = Number.parseInt(args[0], 10);
-        if (Number.isNaN(amount)) {
-            await message.reply('Please enter a valid amount!');
-            return;
-        }
-        if (amount < 1 || amount > 100) {
-            await message.reply('Enter an amount between `1-100`!');
-            return;
-        }
-        await message.delete().catch(() => null);
-        try {
-            const messages = await message.channel.bulkDelete(amount, true);
-            const count = messages.size;
-            const replyMsg =
-                count > 0
-                    ? `Successfully deleted \`${count} ${count === 1 ? 'message' : 'messages'}\``
-                    : `Could not delete the \`${amount === 1 ? 'message' : 'messages'}\` because ${amount === 1 ? 'it is' : 'they are'} older than 14 days`;
-            const sent = await message.channel.send(replyMsg);
-            setTimeout(() => sent.delete().catch(() => null), 2000);
-        } catch {
-            await message.channel.send("I don't have permissions to delete messages").catch(() => null);
-        }
-    },
 };

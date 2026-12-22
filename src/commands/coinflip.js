@@ -71,16 +71,4 @@ module.exports = {
         const opponent = interaction.options.getUser('opponent');
         await interaction.reply(buildCoinflipPayload(interaction.user, opponent, ctx.translation));
     },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply(buildCoinflipPayload(message.author, null, ctx.translation));
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        if (!member) {
-            await message.reply(`${args[0]} is not a valid member!`);
-            return;
-        }
-        await message.reply(buildCoinflipPayload(message.author, member.user, ctx.translation));
-    },
 };

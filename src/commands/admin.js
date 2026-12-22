@@ -109,13 +109,4 @@ module.exports = {
         });
         await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
     },
-    async run(message, args, ctx) {
-        const msg = await handleAdminAction({
-            action: args[0]?.toLowerCase(),
-            arg: args.slice(1).join(' ') || null,
-            ctx,
-            user: message.author,
-        });
-        await message.reply(msg);
-    },
 };

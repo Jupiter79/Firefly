@@ -9,12 +9,12 @@ const MAX_COMMANDS = 15;
 async function listCommands(guildId, ctx) {
     const rows = await ctx.db.commands.listByGuild(guildId);
     const embed = createEmbed({
-        title: 'Command list',
+        title: 'Custom Commands',
         color: 0x00a346,
         timestamp: true,
-        description: `Note: Those are **CUSTOM** commands!\nType \`${ctx.prefix}help\` to see the standard commands.`,
+        description: 'Execute any custom command with `/custom name:<name>`.',
         footer: {
-            text: `CREATE: ${ctx.prefix}commands create <name> <response> | EDIT: ${ctx.prefix}commands edit <name> <response> | DELETE: ${ctx.prefix}commands delete <name>`,
+            text: 'Manage with /commands create | /commands edit | /commands delete',
         },
     });
     if (rows.length === 0) {
@@ -142,26 +142,6 @@ module.exports = {
                     ctx
                 )
             );
-        }
-    },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply(await listCommands(message.guild.id, ctx));
-            return;
-        }
-        const action = args[0].toLowerCase();
-        if (['add', 'create'].includes(action)) {
-            await message.reply(
-                await createCustomCommand(message.guild.id, args[1], args.slice(2).join(' '), ctx)
-            );
-        } else if (['delete', 'remove'].includes(action)) {
-            await message.reply(await deleteCustomCommand(message.guild.id, args[1], ctx));
-        } else if (['edit', 'modify'].includes(action)) {
-            await message.reply(
-                await editCustomCommand(message.guild.id, args[1], args.slice(2).join(' '), ctx)
-            );
-        } else {
-            await message.reply('You must enter create, edit or delete!');
         }
     },
 };

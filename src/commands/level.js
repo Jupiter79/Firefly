@@ -6,7 +6,7 @@ const { createEmbed, calcLevel, resolveGuildMember } = require('../utils/discord
 async function handleLevel({ guild, author, targetUser, showTop, ctx }) {
     if (!ctx.guildData?.premium) {
         return {
-            content: `This server is not premium! Contact an administrator to execute \`${ctx.prefix}premium\`.`,
+            content: 'This server is not premium! Contact an administrator to run `/premium`.',
         };
     }
 
@@ -91,42 +91,5 @@ module.exports = {
             ctx,
         });
         await interaction.reply(payload);
-    },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            const payload = await handleLevel({
-                guild: message.guild,
-                author: message.author,
-                targetUser: null,
-                showTop: false,
-                ctx,
-            });
-            await message.reply(payload);
-            return;
-        }
-        if (args[0].toLowerCase() === 'top') {
-            const payload = await handleLevel({
-                guild: message.guild,
-                author: message.author,
-                targetUser: null,
-                showTop: true,
-                ctx,
-            });
-            await message.reply(payload);
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        if (!member) {
-            await message.reply('Invalid member entered! Please mention one with @');
-            return;
-        }
-        const payload = await handleLevel({
-            guild: message.guild,
-            author: message.author,
-            targetUser: member.user,
-            showTop: false,
-            ctx,
-        });
-        await message.reply(payload);
     },
 };

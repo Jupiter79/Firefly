@@ -66,7 +66,7 @@ async function detectIntents() {
     } else {
         console.warn(
             colors.yellow(
-                '[Intents] MessageContent intent is disabled in the Discord Developer Portal. Slash commands (/) and @mention commands work immediately; enable MESSAGE CONTENT INTENT for $prefix and !custom commands.'
+                '[Intents] MessageContent intent is disabled in the Discord Developer Portal. All Slash Commands (/) work immediately; enable MESSAGE CONTENT INTENT for the Counting Game.'
             )
         );
     }

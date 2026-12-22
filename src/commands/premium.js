@@ -143,14 +143,4 @@ module.exports = {
             isSlash: true,
         });
     },
-    async run(message, args, ctx) {
-        await handlePremium({
-            target: message,
-            user: message.author,
-            guild: message.guild,
-            token: args[0] || null,
-            ctx,
-            isSlash: false,
-        });
-    },
 };

@@ -51,7 +51,7 @@ module.exports = {
             } else {
                 member.guild.systemChannel
                     ?.send(
-                        `<@${member.guild.ownerId}> the autorole got deleted! Please set a new one with ${guildData.prefix}config autorole @role`
+                        `<@${member.guild.ownerId}> the autorole got deleted! Please set a new one with /config autorole set`
                     )
                     .catch(() => null);
             }

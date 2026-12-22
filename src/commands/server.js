@@ -68,8 +68,4 @@ module.exports = {
         const embed = await buildServerEmbed(interaction.guild);
         await interaction.editReply({ embeds: [embed] });
     },
-    async run(message) {
-        const embed = await buildServerEmbed(message.guild);
-        await message.reply({ embeds: [embed] });
-    },
 };

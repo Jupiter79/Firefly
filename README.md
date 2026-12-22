@@ -1,6 +1,6 @@
 # Firefly Bot v2
 
-Modern, production-grade Discord bot with **47 slash commands**, **PostgreSQL 17**, **29-language i18n**, `@napi-rs/canvas` graphics, **Premium perks**, and an **Admin-Only Analytics & Broadcast Dashboard**.
+Modern, production-grade Discord bot with **46 slash commands**, **PostgreSQL 17**, **29-language i18n**, `@napi-rs/canvas` graphics, **Premium perks**, and an **Admin-Only Analytics & Broadcast Dashboard**.
 
 ## Quick Start
 ```powershell

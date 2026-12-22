@@ -37,16 +37,4 @@ module.exports = {
         const url = user.displayAvatarURL({ size: 2048, extension });
         await interaction.reply(url);
     },
-    async run(message, args) {
-        if (!args[0]) {
-            await message.reply('You have to mention a user!');
-            return;
-        }
-        const user = message.mentions.users.first();
-        if (!user) {
-            await message.reply('You need to mention a member!');
-            return;
-        }
-        await message.reply(user.displayAvatarURL({ size: 4096, extension: 'png' }));
-    },
 };

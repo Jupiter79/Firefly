@@ -52,9 +52,4 @@ module.exports = {
         const embed = await runEval(interaction.options.getString('code', true), ctx);
         await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
     },
-    async run(message, args, ctx) {
-        if (message.author.id !== ctx.config.owner) return;
-        const embed = await runEval(args.join(' '), ctx, message);
-        await message.reply({ embeds: [embed] });
-    },
 };

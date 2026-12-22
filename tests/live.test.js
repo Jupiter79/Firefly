@@ -147,7 +147,6 @@ async function run() {
 
         // Test core + new commands
         await runCmd('ping');
-        await runCmd('help');
         await runCmd('stats');
         await runCmd('meme');
         await runCmd('8ball', null, { question: 'Will Firefly v2 rock?' });

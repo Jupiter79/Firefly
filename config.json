@@ -4,7 +4,7 @@
   "discord": {
     "clientId": "912462229327187978",
     "presence": {
-      "name": "Firefly Bot | /help",
+      "name": "Firefly Bot",
       "type": "PLAYING"
     }
   },

@@ -82,22 +82,4 @@ module.exports = {
         });
         await interaction.reply(res);
     },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply('You have to mention a member!');
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        const days = args[1] ? Number.parseInt(args[1], 10) : 7;
-        const res = await performSoftban({
-            guild: message.guild,
-            actorMember: message.member,
-            actorTag: message.author.tag,
-            targetMember: member,
-            days,
-            client: ctx.client,
-            guildData: ctx.guildData,
-        });
-        await message.reply(res);
-    },
 };

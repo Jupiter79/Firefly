@@ -42,11 +42,4 @@ module.exports = {
         const q = interaction.options.getString('question', true);
         await interaction.reply({ embeds: [build8BallEmbed(q, ctx.guildData?.embed_color || 0x5865f2)] });
     },
-    async run(message, args, ctx) {
-        if (!args.length) {
-            await message.reply('Please ask a question!');
-            return;
-        }
-        await message.reply({ embeds: [build8BallEmbed(args.join(' '), ctx.guildData?.embed_color || 0x5865f2)] });
-    },
 };

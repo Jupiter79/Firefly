@@ -73,13 +73,4 @@ module.exports = {
         });
         await interaction.reply(res);
     },
-    async run(message, args, ctx) {
-        const res = await performUnban({
-            guild: message.guild,
-            actorMember: message.member,
-            targetQuery: args[0],
-            guildData: ctx.guildData,
-        });
-        await message.reply(res);
-    },
 };

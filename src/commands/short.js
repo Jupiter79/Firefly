@@ -36,8 +36,4 @@ module.exports = {
         const result = await shortenUrl(interaction.options.getString('url', true));
         await interaction.editReply(result);
     },
-    async run(message, args) {
-        const result = await shortenUrl(args[0]);
-        await message.reply(result);
-    },
 };

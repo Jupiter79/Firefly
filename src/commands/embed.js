@@ -66,17 +66,4 @@ module.exports = {
         await interaction.channel.send({ embeds: [embed] });
         await interaction.reply({ content: 'Embed sent!', flags: MessageFlags.Ephemeral });
     },
-    async run(message, args, ctx) {
-        const description = args.join(' ');
-        if (!description) {
-            await message.reply(`Usage: \`${ctx.prefix}embed <text>\` or use \`/embed\` for full options!`);
-            return;
-        }
-        const embed = createEmbed({
-            description,
-            color: ctx.guildData?.embed_color || '#5865F2',
-            timestamp: true,
-        });
-        await message.channel.send({ embeds: [embed] });
-    },
 };

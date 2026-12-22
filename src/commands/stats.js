@@ -51,8 +51,4 @@ module.exports = {
         const embed = await buildStatsEmbed(interaction.createdTimestamp, ctx);
         await interaction.reply({ embeds: [embed] });
     },
-    async run(message, args, ctx) {
-        const embed = await buildStatsEmbed(message.createdTimestamp, ctx);
-        await message.reply({ embeds: [embed] });
-    },
 };

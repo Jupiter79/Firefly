@@ -50,16 +50,4 @@ module.exports = {
         const member = interaction.options.getMember('member');
         await interaction.reply({ embeds: [buildInfoEmbed(interaction.guild, user, member)] });
     },
-    async run(message, args) {
-        if (!args[0]) {
-            await message.reply('You have to mention a member!');
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        if (!member) {
-            await message.reply('You need to mention a member!');
-            return;
-        }
-        await message.reply({ embeds: [buildInfoEmbed(message.guild, member.user, member)] });
-    },
 };

@@ -100,25 +100,4 @@ module.exports = {
             await interaction.reply({ content: res.content, flags: MessageFlags.Ephemeral });
         }
     },
-    async run(message, args, ctx) {
-        const sub = args[0]?.toLowerCase();
-        if (sub === 'create') {
-            const res = await createReactionRole({
-                channel: message.channel,
-                role: message.mentions.roles.first(),
-                guildData: ctx.guildData,
-                ctx,
-            });
-            if (!res.message) await message.reply(res.content);
-        } else if (sub === 'delete') {
-            const res = await deleteReactionRole({
-                guild: message.guild,
-                messageLink: args[1],
-                ctx,
-            });
-            await message.reply(res.content);
-        } else {
-            await message.reply('Please either define `create` or `delete`');
-        }
-    },
 };

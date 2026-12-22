@@ -62,29 +62,4 @@ module.exports = {
             interaction.followUp({ content: 'Cannot react with emotes!', flags: MessageFlags.Ephemeral })
         );
     },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply(
-                `Please enter a question and options! e.g. \`${ctx.prefix}poll 'How old are you' '10-20' '20-30' '>30'\` or \`${ctx.prefix}poll Do you like this bot?\``
-            );
-            return;
-        }
-        const parts = args
-            .join(' ')
-            .split("'")
-            .map((s) => s.trim())
-            .filter(Boolean);
-        const question = parts[0];
-        const options = parts.slice(1);
-        if (options.length > 10) {
-            await message.reply('Please enter a maximum of 10 options');
-            return;
-        }
-        try {
-            await sendPoll(message.channel, question, options);
-            await message.delete().catch(() => null);
-        } catch (err) {
-            await message.reply(err.message || 'Cannot react with emotes');
-        }
-    },
 };

@@ -4,7 +4,7 @@ This document describes the Firefly Bot v2 architecture, mandatory rules, and wo
 
 ## Project Overview
 Firefly v2 is a modernized, production-grade Discord bot based on `https://github.com/Jupiter79/Firefly`, combining:
-- **29-language i18n** (`src/lang/` + autocomplete) and **47 clean Slash Commands** (dual-mode where applicable).
+- **29-language i18n** (`src/lang/` + autocomplete) and **46 Slash Commands** (slash-only, no legacy `$prefix` or `/help`).
 - **Popular & Premium features**: Giveaways (`/giveaway`), Reminders (`/remind`), AFK (`/afk`), RPS (`/rps`), Magic 8-Ball (`/8ball`), Moderation (`/ban`, `/unban`, `/kick`, `/softban`, `/timeout`, `/slowmode`, `/lock`, `/unlock`, `/clear`), Canvas Rank Cards (`/rank`), Canvas Quotes (`/quote`), Custom Embeds (`/embed`), Counting Game, Reaction Roles, Custom Commands, Level-Up Role Rewards (`/config levelrole`), Custom Embed Colors (`/config color`), and Server Premium management (`/premium`).
 - **Admin-Only Dashboard** (`http://localhost:8081`, `PANEL_PORT`): NO public website! Single dark modern dashboard with comprehensive analytics (Chart.js), Guild & Premium Manager (one-click Lifetime/Timed Premium grant/revoke + token generator), **Mass Message (Broadcast)** tool with presets & dry-run mode, Live Socket.IO Logs, Bans & Team manager, and Bot Controls.
 

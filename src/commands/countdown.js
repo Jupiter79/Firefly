@@ -41,7 +41,7 @@ function getNext(day, month) {
     return target;
 }
 
-function buildCountdownPayload(dateStr, prefix) {
+function buildCountdownPayload(dateStr) {
     if (dateStr) {
         const parts = dateStr.split('.');
         if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) {
@@ -87,7 +87,7 @@ function buildCountdownPayload(dateStr, prefix) {
         title: 'Default Countdowns',
         color: 0xffffff,
         timestamp: true,
-        footer: { text: `You can define your own date with ${prefix}countdown <DD.MM.YYYY (future)>` },
+        footer: { text: 'You can define your own date with /countdown date:DD.MM.YYYY' },
     });
 
     dates
@@ -117,11 +117,8 @@ module.exports = {
         category: 'Fun',
         usage: 'countdown <date e.g. 5.5.2030>',
     },
-    async execute(interaction, ctx) {
+    async execute(interaction) {
         const dateStr = interaction.options.getString('date');
-        await interaction.reply(buildCountdownPayload(dateStr, ctx.prefix));
-    },
-    async run(message, args, ctx) {
-        await message.reply(buildCountdownPayload(args[0] || null, ctx.prefix));
+        await interaction.reply(buildCountdownPayload(dateStr));
     },
 };

@@ -4,7 +4,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } = 
 const { createEmbed } = require('../utils/discord');
 const Lang = require('../lang');
 
-function buildConfigEmbed(guild, guildData, prefix) {
+function buildConfigEmbed(guild, guildData) {
     const welcome = guildData.welcome_channel
         ? guild.channels.cache.get(guildData.welcome_channel)?.toString() || '`<Channel deleted>`'
         : '`Disabled`';
@@ -21,10 +21,9 @@ function buildConfigEmbed(guild, guildData, prefix) {
     return createEmbed({
         title: `${guild.name} | Config`,
         color: 0x00a346,
-        footer: { text: `Change with /config or ${prefix}config <language/welcome/counting/prefix/modlog/autorole>` },
+        footer: { text: 'Change settings with /config <language/welcome/counting/modlog/autorole/color/levelrole>' },
     }).addFields(
         { name: 'Language', value: `\`${Lang.getLanguageDisplayName(guildData.language || 'en')}\``, inline: true },
-        { name: 'Prefix', value: `\`${prefix}\``, inline: true },
         { name: 'Welcome Channel', value: welcome, inline: true },
         { name: 'Counting Channel', value: counting, inline: true },
         { name: 'Auto Role', value: autorole, inline: true },
@@ -140,18 +139,6 @@ module.exports = {
         )
         .addSubcommandGroup((group) =>
             group
-                .setName('prefix')
-                .setDescription('View or change the legacy command prefix')
-                .addSubcommand((sub) => sub.setName('view').setDescription('Shows the current prefix'))
-                .addSubcommand((sub) =>
-                    sub
-                        .setName('set')
-                        .setDescription('Set a new prefix (cannot be !)')
-                        .addStringOption((opt) => opt.setName('value').setDescription('New prefix').setRequired(true))
-                )
-        )
-        .addSubcommandGroup((group) =>
-            group
                 .setName('modlog')
                 .setDescription('Configure the moderation log channel')
                 .addSubcommand((sub) => sub.setName('view').setDescription('Shows the current modlog channel'))
@@ -232,7 +219,7 @@ module.exports = {
         const t = ctx.translation || {};
 
         if (!group && sub === 'view') {
-            await interaction.reply({ embeds: [buildConfigEmbed(interaction.guild, guildData, ctx.prefix)] });
+            await interaction.reply({ embeds: [buildConfigEmbed(interaction.guild, guildData)] });
             return;
         }
 
@@ -348,16 +335,6 @@ module.exports = {
                 await ctx.db.guilds.resetCounting(interaction.guild.id, true);
                 await interaction.reply(t['counting.success_reset'] || 'Counting channel has been reset!');
             }
-        } else if (group === 'prefix') {
-            if (sub === 'view') {
-                await interaction.reply(`The current prefix is \`${ctx.prefix}\``);
-            } else if (sub === 'set') {
-                const val = interaction.options.getString('value', true);
-                if (val === ctx.prefix) return interaction.reply("You can't set the same prefix!");
-                if (val === '!') return interaction.reply("You can't use `!` as prefix! This is only for custom commands!");
-                await ctx.db.guilds.setConfig(interaction.guild.id, 'prefix', val);
-                await interaction.reply(`The prefix has been updated to \`${val}\``);
-            }
         } else if (group === 'modlog') {
             if (sub === 'view') {
                 const ch = guildData.modlog ? interaction.guild.channels.cache.get(guildData.modlog) : null;
@@ -435,69 +412,5 @@ module.exports = {
                 await interaction.reply(`Removed level-up role reward for Level **${lvl}**.`);
             }
         }
-    },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply({ embeds: [buildConfigEmbed(message.guild, ctx.guildData, ctx.prefix)] });
-            return;
-        }
-        const sub = args[0].toLowerCase();
-        const rest = args.slice(1);
-        const disable = rest[0]?.toLowerCase() === 'disable' || rest[0]?.toLowerCase() === 'reset';
-
-        if (sub === 'prefix') {
-            if (!rest[0]) return message.reply(`The current prefix is \`${ctx.prefix}\``);
-            if (rest[0] === '!') return message.reply("You can't use `!` as prefix!");
-            await ctx.db.guilds.setConfig(message.guild.id, 'prefix', rest[0]);
-            return message.reply(`The prefix has been updated to \`${rest[0]}\``);
-        }
-        if (sub === 'language') {
-            if (!rest[0]) return message.reply(`Current language: ${Lang.getLanguageDisplayName(ctx.guildData.language || 'en')}`);
-            const match = Lang.getBestSearchResults(rest.join(' '), 1)[0];
-            if (!match) return message.reply('Invalid language!');
-            await ctx.db.guilds.setConfig(message.guild.id, 'language', match.value);
-            return message.reply(`Language set to ${Lang.getLanguageDisplayName(match.value)}!`);
-        }
-        if (sub === 'welcome') {
-            if (disable) {
-                await ctx.db.guilds.setConfig(message.guild.id, 'welcomeChannel', null);
-                return message.reply('Welcome channel disabled!');
-            }
-            const ch = message.mentions.channels.first();
-            if (!ch) return message.reply('Please mention a channel!');
-            await ctx.db.guilds.setConfig(message.guild.id, 'welcomeChannel', ch.id);
-            return message.reply(`Welcome channel set to ${ch}!`);
-        }
-        if (sub === 'counting') {
-            if (disable) {
-                await ctx.db.guilds.resetCounting(message.guild.id, true);
-                return message.reply('Counting channel disabled!');
-            }
-            const ch = message.mentions.channels.first();
-            if (!ch) return message.reply('Please mention a channel!');
-            await ctx.db.guilds.setConfig(message.guild.id, 'countingChannel', ch.id);
-            return message.reply(`Counting channel set to ${ch}!`);
-        }
-        if (sub === 'modlog') {
-            if (disable) {
-                await ctx.db.guilds.setConfig(message.guild.id, 'modlog', null);
-                return message.reply('Modlog disabled!');
-            }
-            const ch = message.mentions.channels.first();
-            if (!ch) return message.reply('Please mention a channel!');
-            await ctx.db.guilds.setConfig(message.guild.id, 'modlog', ch.id);
-            return message.reply(`Modlog channel set to ${ch}!`);
-        }
-        if (sub === 'autorole') {
-            if (disable) {
-                await ctx.db.guilds.setConfig(message.guild.id, 'autorole', null);
-                return message.reply('Autorole disabled!');
-            }
-            const role = message.mentions.roles.first();
-            if (!role) return message.reply('Please mention a role!');
-            await ctx.db.guilds.setConfig(message.guild.id, 'autorole', role.id);
-            return message.reply(`Autorole set to ${role}!`);
-        }
-        await message.reply('Valid options: **language/welcome/counting/prefix/modlog/autorole**');
     },
 };

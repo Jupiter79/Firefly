@@ -11,7 +11,7 @@ module.exports = {
         const embed = createEmbed({
             author: { name: client.user.tag, iconURL: client.user.displayAvatarURL() },
             description:
-                'Hey!\nI am **FireFly**, to see a full list of all my commands just type `/help` or `$help`!',
+                'Hey!\nI am **FireFly**, use `/` in chat to see all my slash commands!',
             color: 0x00a346,
             image: client.user.displayAvatarURL({ size: 2048 }),
             timestamp: true,

@@ -59,19 +59,4 @@ module.exports = {
         });
         await interaction.reply(msg);
     },
-    async run(message, args) {
-        if (!args[0]) {
-            await message.reply('You have to mention a member');
-            return;
-        }
-        const targetMember = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        const role = message.mentions.roles.first();
-        const msg = await toggleRole({
-            guild: message.guild,
-            actorMember: message.member,
-            targetMember,
-            role,
-        });
-        await message.reply(msg);
-    },
 };

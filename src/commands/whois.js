@@ -86,8 +86,4 @@ module.exports = {
         );
         await interaction.editReply(payload);
     },
-    async run(message, args, ctx) {
-        const payload = await buildWhoisPayload(args[0], ctx.config.apis.hostio);
-        await message.reply(payload);
-    },
 };

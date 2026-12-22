@@ -98,23 +98,4 @@ module.exports = {
         const embed = await buildUserVoteEmbed(target, ctx);
         await interaction.reply({ embeds: [embed] });
     },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            const embed = await buildUserVoteEmbed(message.author, ctx);
-            await message.reply({ embeds: [embed] });
-            return;
-        }
-        if (args[0].toLowerCase() === 'top') {
-            const embed = await buildTopVotesEmbed(ctx);
-            await message.reply({ embeds: [embed] });
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        if (!member) {
-            await message.reply(`\`${args[0]}\` is not a valid member!`);
-            return;
-        }
-        const embed = await buildUserVoteEmbed(member.user, ctx);
-        await message.reply({ embeds: [embed] });
-    },
 };

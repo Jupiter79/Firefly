@@ -54,12 +54,4 @@ module.exports = {
         const type = interaction.options.getString('type', true);
         await interaction.reply(pickRandom(interaction.guild, type));
     },
-    async run(message, args) {
-        const type = args[0]?.toLowerCase();
-        if (!type || !['member', 'members', 'channel', 'channels', 'role', 'roles', 'yesno'].includes(type)) {
-            await message.reply('Please enter member/channel/role/yesno');
-            return;
-        }
-        await message.reply(pickRandom(message.guild, type));
-    },
 };

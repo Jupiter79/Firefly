@@ -18,9 +18,4 @@ module.exports = {
             `To contact us, please join our support server:\n${ctx.config.supportServerURL}`
         );
     },
-    async run(message, args, ctx) {
-        await message.channel.send(
-            `To contact us, please join our support server:\n${ctx.config.supportServerURL}`
-        );
-    },
 };

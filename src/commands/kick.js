@@ -66,21 +66,4 @@ module.exports = {
         });
         await interaction.reply(res);
     },
-    async run(message, args, ctx) {
-        if (!args[0]) {
-            await message.reply('You have to mention a member!');
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        const res = await performKick({
-            guild: message.guild,
-            actorMember: message.member,
-            actorTag: message.author.tag,
-            targetMember: member,
-            reason: args.slice(1).join(' ') || null,
-            client: ctx.client,
-            guildData: ctx.guildData,
-        });
-        await message.reply(res);
-    },
 };

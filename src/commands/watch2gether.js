@@ -38,8 +38,4 @@ module.exports = {
         const msg = await createRoom(ctx.config.apis.watch2gether);
         await interaction.editReply(msg);
     },
-    async run(message, args, ctx) {
-        const msg = await createRoom(ctx.config.apis.watch2gether);
-        await message.reply(msg);
-    },
 };

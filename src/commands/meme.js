@@ -55,9 +55,4 @@ module.exports = {
         const payload = await buildMemePayload(interaction.user.tag, color);
         await interaction.editReply(payload);
     },
-    async run(message, args, ctx) {
-        const color = ctx.guildData?.embed_color || 0x5865f2;
-        const payload = await buildMemePayload(message.author.tag, color);
-        await message.reply(payload);
-    },
 };

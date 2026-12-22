@@ -184,16 +184,4 @@ module.exports = {
         }
         await startTicTacToe(interaction, interaction.user, interaction.options.getUser('opponent', true), true);
     },
-    async run(message, args) {
-        if (!args[0]) {
-            await message.reply('You have to define an opponent! e.g. `$tictactoe @member`');
-            return;
-        }
-        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
-        if (!member) {
-            await message.reply('You entered an invalid member! Mention one with @member');
-            return;
-        }
-        await startTicTacToe(message, message.author, member.user, false);
-    },
 };
