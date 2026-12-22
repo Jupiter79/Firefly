@@ -5,11 +5,11 @@ const { ChannelType, PermissionFlagsBits, REST, Routes } = require('discord.js')
 const Lang = require('../../lang');
 
 const RANKS = [
-    { id: 1, name: 'superadmin', fullName: 'Superadmin', color: '#ec4899' },
-    { id: 2, name: 'admin', fullName: 'Admin', color: '#ef4444' },
-    { id: 3, name: 'coadmin', fullName: 'Co-Admin', color: '#f59e0b' },
-    { id: 4, name: 'mod', fullName: 'Moderator', color: '#3b82f6' },
-    { id: 5, name: 'guest', fullName: 'Guest', color: '#10b981' },
+    { id: 1, name: 'superadmin', fullName: 'superadmin', color: '#fe019a' },
+    { id: 2, name: 'admin', fullName: 'admin', color: 'red' },
+    { id: 3, name: 'coadmin', fullName: 'Co-Admin', color: 'orange' },
+    { id: 4, name: 'mod', fullName: 'moderator', color: '#0062ff' },
+    { id: 5, name: 'guest', fullName: 'guest', color: 'lime' },
 ];
 
 const getRankObj = (name) => RANKS.find((r) => r.name === name) || RANKS[RANKS.length - 1];

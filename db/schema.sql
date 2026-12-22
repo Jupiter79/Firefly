@@ -217,26 +217,31 @@ INSERT INTO broadcast_presets (slug, name, title, message, color, footer)
 VALUES
   (
     'comeback-free-premium',
-    'Comeback & Free Lifetime Premium Campaign',
-    '🔥 Firefly is Back Online — Get FREE Lifetime Premium!',
-    E'Hey everyone! After a long break, **Firefly is finally back online** — rebuilt from the ground up, faster, more reliable than ever, and packed with brand-new features and commands! 🚀\n\nTo celebrate our comeback, we are giving away **FREE Lifetime Premium** to servers that help us grow!\n\n**How to claim your FREE Lifetime Premium:**\n1. Convince at least **3 friends** to add Firefly to their Discord servers.\n2. Join our official Support Server: {{supportURL}}\n3. Post at least **3 screenshots** in **#free-premium** proving you invited your friends to add Firefly!\n\nOnce verified by our team, we will unlock **Lifetime Premium** on your server right away — including custom embed colors, level-up role rewards, unlimited giveaways, unlimited custom commands, unlimited reaction roles, and Canvas rank cards! 💎',
+    'Comeback & 30 Days Free Premium Campaign',
+    'Firefly is Back Online — Get 30 Days of FREE Premium!',
+    E'Hey everyone! After a long break, **Firefly is finally back online** — completely rebuilt from the ground up, faster, more reliable than ever, and loaded with tons of brand-new commands and features!\n\n**Some of our new & updated commands:**\n• `/giveaway` — Persistent button giveaways\n• `/remind` & `/afk` — Personal reminders & AFK auto-replies\n• `/rps` & `/8ball` — Interactive mini-games\n• `/timeout`, `/slowmode`, `/lock`, `/unlock` — Full moderation suite\n• `/quote` & `/rank` — Canvas-rendered quote & rank cards\n• `/embed` & `/banner` — Native custom embeds & user banners\n• `/config language` — 29 languages supported\n\nTo celebrate our comeback, we are giving away **30 Days of FREE Premium** to servers that help us grow!\n\n**How to claim 30 Days of FREE Premium:**\n1. Convince at least **3 friends** to add Firefly to their Discord servers.\n2. Join our official Support Server: {{supportURL}}\n3. Post at least **3 screenshots** in **#free-premium** proving you messaged your friends to add Firefly!\n\nOnce verified by our team, we will activate **30 Days of Premium** on your server right away (unlocking Canvas `/rank` cards, `/config levelrole`, `/config color`, unlimited giveaways, custom commands & reaction roles).',
     '#F59E0B',
-    'Firefly Bot • Back Online & Better Than Ever'
+    'Firefly Bot • Back Online'
   ),
   (
     'update-announcement',
     'General Update Announcement',
-    '⚡ Firefly Update Available!',
-    E'Firefly has just been updated with performance improvements, bug fixes, and smoother slash command support.\n\nUse `/help` to explore all commands or join our Support Server for help and feedback: {{supportURL}}',
+    'Firefly Update Available',
+    E'Firefly has just been updated with performance improvements, bug fixes, and full slash command support.\n\nUse `/help` to explore all commands or join our Support Server for help and feedback: {{supportURL}}',
     '#5865F2',
     'Firefly Bot • Changelog'
   ),
   (
     'new-features-showcase',
     'New Features Showcase',
-    '✨ Check Out Firefly''s New Features!',
-    E'We just rolled out exciting new commands for your server:\n• 🎉 `/giveaway` — Persistent giveaways with button entry\n• ⏰ `/remind` — Personal reminders\n• 💤 `/afk` — AFK status & auto-replies\n• 🪨 `/rps` & 🎱 `/8ball` — Interactive mini-games\n• 🛡️ `/timeout`, `/slowmode`, `/lock`, `/unlock` — Pro moderation\n• 🏆 `/rank` — Canvas-rendered rank cards (Premium)\n\nTry them out today! Need help? {{supportURL}}',
+    'Check Out Firefly''s New Features',
+    E'We just rolled out exciting new commands for your server:\n• `/giveaway` — Persistent giveaways with button entry\n• `/remind` — Personal reminders\n• `/afk` — AFK status & auto-replies\n• `/rps` & `/8ball` — Interactive mini-games\n• `/timeout`, `/slowmode`, `/lock`, `/unlock` — Pro moderation\n• `/rank` — Canvas-rendered rank cards (Premium)\n\nTry them out today! Need help? {{supportURL}}',
     '#10B981',
     'Firefly Bot • Feature Highlights'
   )
-ON CONFLICT (slug) DO NOTHING;
+ON CONFLICT (slug) DO UPDATE SET
+  name = EXCLUDED.name,
+  title = EXCLUDED.title,
+  message = EXCLUDED.message,
+  color = EXCLUDED.color,
+  footer = EXCLUDED.footer;
