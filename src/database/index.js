@@ -325,6 +325,23 @@ class GuildsRepo extends CachedTable {
         return true;
     }
 
+    async saveScanResult(guildId, { name, ownerId, ownerTag, memberCount, members = [] }) {
+        const res = await query(
+            `INSERT INTO guilds (id, prefix, name, owner_id, owner_tag, member_count, members, scanned_at)
+             VALUES ($1, '$', $2, $3, $4, $5, $6::jsonb, NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               name = EXCLUDED.name,
+               owner_id = EXCLUDED.owner_id,
+               owner_tag = EXCLUDED.owner_tag,
+               member_count = EXCLUDED.member_count,
+               members = CASE WHEN jsonb_array_length(EXCLUDED.members) > 0 THEN EXCLUDED.members ELSE guilds.members END,
+               scanned_at = NOW()
+             RETURNING id`,
+            [guildId, name, ownerId, ownerTag, Number(memberCount || 0), JSON.stringify(members)]
+        );
+        return res.rows[0];
+    }
+
     async delete(guildId) {
         const res = await query('DELETE FROM guilds WHERE id = $1', [guildId]);
         if (res.rowCount > 0) await this.cacheRows();

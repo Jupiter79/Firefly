@@ -137,10 +137,11 @@ module.exports = (client) => {
             return {
                 id: guild.id,
                 name: guild.name,
-                owner: owner ? owner.tag : guild.ownerId,
+                owner: dbGuild?.owner_tag || (owner ? owner.tag : guild.ownerId),
                 adminPerm: Boolean(guild.members.me?.permissions.has(PermissionFlagsBits.Administrator)),
                 icon: guild.iconURL({ size: 64 }),
-                memberCount: guild.memberCount,
+                memberCount: guild.memberCount || dbGuild?.member_count || 0,
+                cachedMembers: Array.isArray(dbGuild?.members) ? dbGuild.members.length : 0,
                 createdAt: guild.createdTimestamp,
                 prefix: dbGuild?.prefix || '$',
                 language: dbGuild?.language || 'en',

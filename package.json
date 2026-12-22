@@ -12,6 +12,7 @@
     "db:init": "node scripts/init_db.js",
     "db:import": "node scripts/import_mysql_backup.js",
     "db:sync": "node scripts/sync_live_db.js",
+    "db:scan-once": "node scripts/scan_guilds_once.js",
     "test": "node tests/db.test.js",
     "test:live": "node tests/live.test.js"
   },
