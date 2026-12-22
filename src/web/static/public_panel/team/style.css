@@ -1,0 +1,163 @@
+html,
+body {
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    background-color: var(--firefly-background);
+    font-size: 20px;
+}
+
+#tableWr {
+    height: 88%;
+    overflow: auto;
+}
+
+.table {
+    height: max-content;
+    width: 100%;
+    margin: 0;
+}
+
+#table {
+    width: 100%;
+}
+
+#table>tr {
+    height: max-content !important;
+}
+
+#wr>input,
+#wr>select {
+    background-color: var(--firefly-background);
+    color: white;
+}
+
+td>input {
+    color: black;
+}
+
+#team {
+    height: 12%;
+    width: 100%;
+    background-color: #443737;
+    display: flex;
+    align-items: center;
+    user-select: none;
+    -o-user-select: none;
+    -moz-user-select: none;
+    -khtml-user-select: none;
+    -webkit-user-select: none;
+}
+
+button {
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.form-group {
+    margin: 0;
+    margin-left: 10px;
+    width: 100%;
+    display: flex;
+}
+
+.form-group>#wr {
+    width: 40%;
+}
+
+.form-group>#wr>.userid {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+td {
+    font-family: 'Courier New', monospace;
+}
+
+.form-group>.recruitAction {
+    margin-left: 10px;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #888;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+@media (max-width: 700px) {
+    #tableWr {
+        height: 85%;
+        font-size: 0.8em;
+    }
+    #team {
+        height: 15%;
+    }
+}
+
+select>option[value="superadmin"] {
+    color: #fe019a;
+}
+
+select>option[value="admin"] {
+    color: red;
+}
+
+select>option[value="coadmin"] {
+    color: orange;
+}
+
+select>option[value="mod"] {
+    color: #0062ff;
+}
+
+select>option[value="guest"] {
+    color: lime;
+}
+
+.save {
+    margin-right: 20px;
+}
+
+.kick {
+    float: right;
+}
+
+select,
+select>option {
+    font-weight: 900 !important;
+    font-size: 25px !important;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+select {
+    background-color: var(--firefly-background) !important;
+}
+
+.note {
+    background: transparent;
+    border: 1px solid white;
+}
+
+@media (max-height: 1000px) {
+    #team {
+        height: 16%;
+    }
+    #tableWr {
+        height: 84%;
+    }
+}
+
+#table select {
+    min-width: 300px;
+}

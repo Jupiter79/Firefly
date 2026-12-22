@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Firefly Panel | Team</title>
+
+    <script src="/assets/jquery.js"></script>
+    <script src="/assets/sweetalert2.js"></script>
+    
+    <script src="./script.js"></script>
+
+    <link rel="stylesheet" href="/assets/bootstrap.css">
+
+    <link rel="stylesheet" href="/assets/global.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <div id="tableWr">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">User-ID</th>
+                    <th scope="col">Note</th>
+                    <th scope="col">Rank</td>
+                </tr>
+            </thead>
+            <tbody id="table" class="team_form">
+            </tbody>
+        </table>
+    </div>
+    <div id="team">
+        <form class="form-group" onsubmit="return false;">
+            <div id="wr">
+                <input type="number" required="required" autocomplete="off" class="form-control userid" placeholder="User-ID">
+                <select class="form-select rank" id="ranks">
+                    <option value="superadmin">⚡ Superadmin</option>
+                    <option disabled></option>
+                    <option value="admin">🛡️ Admin</option>
+                    <option disabled></option>
+                    <option value="coadmin">🔧 Co-Admin</option>
+                    <option disabled></option>
+                    <option value="mod">⚔️ Moderator</option>
+                    <option disabled></option>
+                    <option value="guest" selected>🐸 Guest</option>
+                </select>
+            </div>
+
+            <button class="btn btn-success recruitAction">Recruit</button>
+        </form>
+
+        <button class="btn btn-warning save">Save changes</button>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,59 @@
+:root {
+  --firefly-red: #ed1c24;
+  --firefly-red-darker: #9c0000;
+  --firefly-background: #121013;
+}
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.rainbow_animated {
+  background-image: linear-gradient(
+    var(--angle),
+    #fe0000 16.66%,
+    #fd8c00 16.66%,
+    33.32%,
+    #ffe500 33.32%,
+    49.98%,
+    #119f0b 49.98%,
+    66.64%,
+    #0644b3 66.64%,
+    83.3%,
+    #c22edc 83.3%
+  );
+
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+  animation: rainbowSpinGradient 2s linear infinite;
+}
+
+@keyframes rainbowSpinGradient {
+  50% {
+    --angle: 180deg;
+  }
+
+  100% {
+    --angle: 360deg;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #212529;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--firefly-red);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--firefly-red-darker)
+}

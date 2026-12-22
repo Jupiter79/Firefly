@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Firefly Panel | Tools</title>
+
+    <link rel="stylesheet" href="/assets/bootstrap.css">
+    <script src="/assets/jquery.js"></script>
+    <script src="/assets/sweetalert2.js"></script>
+
+    <script src="./script.js"></script>
+
+    <link rel="stylesheet" href="/assets/global.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <h1>Server fetcher</h1>
+    <div class="catWr">
+        <form id="serverFetch">
+            <input class="form-control id" type="number" placeholder="Guild-ID" required>
+            <button class="btn btn-warning fetch">Fetch</button>
+        </form>
+    </div>
+
+    <hr class="mt-5 mb-5">
+
+    <h1>User fetcher</h1>
+    <div class="catWr">
+        <form id="userFetch">
+            <input class="form-control id" type="number" placeholder="User-ID" required>
+            <button class="btn btn-warning fetch">Fetch</button>
+        </form>
+    </div>
+
+    <div id="restrictedAdmin">
+        <hr class="mt-5 mb-5">
+        <h1>Emergency Shutdown</h1>
+        <div>
+            <button class="btn btn-danger" id="shutdown">Emergency Shutdown</button>
+            <br><br>
+            <p>This will completely shut down the bot.<br>It cannot be used anymore on any server by any user regardless
+                of
+                the role, rank or permission<br>You will need to restart the bot in order to get it back working!</p>
+        </div>
+
+
+        <hr class="mt-5 mb-5">
+
+        <h1>Restart bot</h1>
+        <div>
+            <button class="btn btn-warning" id="restart">Restart bot</button>
+            <br><br>
+            <p>This will restart the bot completely.<br>Also both API's and the webserver will be restarted!</p>
+        </div>
+    </div>
+    
+    <div id="restrictedCoadmin">
+        <hr class="mt-5 mb-5">
+        <h1>Reload commands</h1>
+        <div>
+            <button class="btn btn-warning" id="reload">Reload commands</button>
+            <br><br>
+            <p>This will reload all commands of the bot</p>
+        </div>
+    </div>
+
+    <div id="restrictedSuperadmin">
+        <hr class="mt-5 mb-5">
+        <h1>Restart API</h1>
+        <div>
+            <button class="btn btn-danger" onclick="apiRestart('public')">Restart public API</button>
+            <br><br>
+            <p>This will restart the public API to apply possible file-changes</p>
+            <br>
+            <button class="btn btn-danger" onclick="apiRestart('restricted')">Restart restricted (panel) API</button>
+            <br><br>
+            <p>This will restart the restricted API to apply possible file-changes</p>
+        </div>
+        <hr class="mt-5 mb-5">
+        <h1>Delete all sessions</h1>
+        <div>
+            <button class="btn btn-danger" id="delSessions">Delete sessions</button>
+            <br><br>
+            <p>This will clear all sessions from the database.<br><b>WARNING!</b> All users will be logged out!</p>
+        </div>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firefly Panel | Portal</title>
+
+    <link rel="stylesheet" href="/assets/bootstrap.css">
+    <script src="/assets/jquery.js"></script>
+    <script src="/assets/fontawesome.js"></script>
+
+    <link rel="stylesheet" href="/assets/global.css">
+    <style>
+        @font-face {
+            font-family: "Impact";
+            src: url("./impact.ttf");
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+        }
+
+        body {
+            background-color: var(--firefly-background);
+            font-size: 20px;
+            flex-direction: column;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #ed1c24;
+            user-select: none;
+            -o-user-select: none;
+            -moz-user-select: none;
+            -khtml-user-select: none;
+            -webkit-user-select: none;
+        }
+
+        h1 {
+            font-size: 9vw;
+            position: absolute;
+            top: 50px;
+            font-family: "Impact";
+            animation: floating ease-in-out 3s infinite;
+        }
+
+        @font-face {
+            font-family: digital_7;
+            src: url(./digital-7.ttf)
+        }
+
+        h2 {
+            font-size: 5vw;
+            position: absolute;
+            bottom: 130px;
+            font-family: digital_7;
+        }
+
+        a {
+            font-size: 40px !important;
+            margin: 20px;
+            white-space: nowrap;
+        }
+
+        div {
+            text-align: center;
+        }
+
+        a:hover {
+            transform: scale(1.2);
+        }
+
+        @media (max-width: 1000px) {
+            h1 {
+                font-size: 15vw;
+                word-break: normal;
+                margin: 0 10px 0 10px;
+            }
+        }
+
+        @media (max-width: 1300px) {
+            h2 {
+                font-size: 10vw;
+            }
+        }
+
+        #logout {
+            position: fixed;
+            bottom: 5px;
+            right: 5px;
+            width: 50px;
+            height: 50px;
+        }
+
+        body>div a {
+            border-radius: 100px !important;
+        }
+
+        #greeting {
+            text-align: center;
+        }
+
+        .btn-purple {
+            background-color: purple;
+            color: white;
+        }
+
+        #rank {
+            position: fixed;
+            left: 0px;
+            bottom: 0px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            margin-left: 15px;
+            font-size: 50px;
+            font-style: italic;
+            line-height: 1em;
+        }
+
+        .btn-orange {
+            background-color: orangered;
+        }
+
+        .btn-pink {
+            background-color: #ef0aff;
+        }
+
+        .btn-brown {
+            background-color: #964B00;
+            color: white;
+        }
+
+        @media (max-width: 850px) {
+            #rank {
+                font-size: 30px;
+            }
+
+            #time {
+                font-size: 20vw;
+            }
+
+            a {
+                font-size: 25px !important;
+            }
+
+            body>div {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+        }
+
+        @keyframes floating {
+            0% {
+                transform: translate(0, 0px);
+            }
+
+            50% {
+                transform: translate(0, 15px);
+            }
+
+            100% {
+                transform: translate(0, -0px);
+            }
+        }
+
+        @media (max-height: 1000px) {
+            h1 {
+                top: 30px;
+            }
+
+            a {
+                margin: 10px;
+            }
+        }
+
+        body>div {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            margin: 10px;
+        }
+    </style>
+    <script>
+        $(document).ready(() => {
+            var setTime = () => {
+                var now = new Date();
+
+                $("h2").text(`${('0' + now.getHours()).slice(-2)}:${('0' + now.getMinutes()).slice(-2)}:${('0' + now.getSeconds()).slice(-2)}`);
+
+                var hour = now.getHours();
+                if (hour >= 5 && hour <= 11) hour = "Good Morning!"
+                else if (hour >= 12 && hour < 17) hour = "Good Afternoon!"
+                else if (hour >= 17 && hour <= 22) hour = "Good Evening!"
+                else hour = "Good Night!";
+
+                $("#greeting").text(hour);
+
+                setTimeout(setTime, 1000 - now.getMilliseconds());
+            }
+            setTime();
+
+            $("#logout").click(() => {
+                window.location.pathname = "/logout";
+            });
+
+            $.get("/api/rank", (data) => {
+                $("#greeting, #time, #rank",).css("color", data.color);
+
+                $("#rank").html(data.fullName.toUpperCase());
+                $("#rank").css("text-shadow", `${data.color} 1px 0 25px`)
+
+                if (!["superadmin", "admin", "coadmin", "mod"].includes(data.rank)) {
+                    $("#team").hide();
+                    $("#tools").hide();
+                }
+
+                if (!["superadmin", "admin"].includes(data.rank)) {
+                    $("#requests").hide();
+                }
+
+                document.title = `${document.title} (${data.rank})`;
+            });
+        });
+    </script>
+</head>
+
+<body>
+    <h1 id="greeting"></h1>
+    <div>
+        <a type="button" class="btn btn-success" href="./live"><i class="fas fa-clipboard-list"></i> Live Log</a>
+        <a type="button" class="btn btn-danger" href="./bans"><i class="fas fa-users-slash"></i></i> Bans</a>
+        <a type="button" class="btn btn-info" href="./servers"><i class="fas fa-server"></i> Servers</a>
+        <a type="button" class="btn btn-pink" href="./embeds"><i class="fas fa-list-alt"></i> Embeds</a>
+        <a type="button" class="btn btn-warning" href="./stats"><i class="fas fa-chart-pie"></i> Statistics</a>
+        <a type="button" class="btn btn-purple" id="team" href="./team"><i class="fas fa-user-shield"></i> Team</a>
+        <a type="button" class="btn btn-brown" id="requests" href="./requests"><i class="fas fa-globe"></i> Web
+            Requests</a>
+        <a type="button" class="btn btn-orange" id="tools" href="./tools"><i class="fas fa-tools"></i> Tools</a>
+    </div>
+    <h2 id="time"></h2>
+
+    <p id="rank"></p>
+
+    <input id="logout" type="image" src="./logout.svg" title="Logout">
+</body>
+
+</html>

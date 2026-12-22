@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Firefly Panel | Bans</title>
+
+    <link rel="stylesheet" href="/assets/bootstrap.css">
+    <script src="/assets/jquery.js"></script>
+    <script src="/assets/sweetalert2.js"></script>
+    
+    <script src="./script.js"></script>
+
+    <link rel="stylesheet" href="/assets/global.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <div id="tableWr">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">User-ID</th>
+                    <th scope="col">Moderator-ID</td>
+                    <th scope="col">Time</th>
+                    <th scope="col">Permanent</th>
+                    <th scope="col">Reason</th>
+                </tr>
+            </thead>
+            <tbody id="table">
+            </tbody>
+        </table>
+    </div>
+    <div id="ban">
+        <form class="form-group" onsubmit="return false;">
+            <div id="wr">
+                <input type="number" required="required" autocomplete="off" class="form-control" placeholder="User-ID"
+                    id="userid">
+                <input type="text" required="required" autocomplete="off" class="form-control" placeholder="Reason"
+                    id="reason">
+            </div>
+            <button id="banTemporarily" class="btn btn-danger banAction">BAN</button>
+            <button id="banPermanent" class="btn btn-danger banAction">BAN permanently</button>
+        </form>
+    </div>
+</body>
+
+</html>

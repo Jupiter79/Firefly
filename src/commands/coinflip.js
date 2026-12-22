@@ -1,52 +1,86 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+'use strict';
 
-const name = "coinflip";
+const path = require('node:path');
+const { SlashCommandBuilder, AttachmentBuilder, MessageFlags } = require('discord.js');
+const { createEmbed, resolveGuildMember } = require('../utils/discord');
+const Lang = require('../lang');
+
+const HEADS_TAILS_IMAGE = path.join(__dirname, '..', 'assets', 'heads_tails.png');
+
+function buildCoinflipPayload(initiator, opponent, t = {}) {
+    const win = Math.random() < 0.5;
+    const title = t.name || 'CoinFlip';
+    const heads = t.heads || 'Heads';
+    const tails = t.tails || 'Tails';
+    const file = new AttachmentBuilder(HEADS_TAILS_IMAGE, { name: 'heads_tails.png' });
+
+    if (!opponent) {
+        const embed = createEmbed({
+            title,
+            color: 0xf2ba00,
+            thumbnail: 'attachment://heads_tails.png',
+        }).addFields({ name: t.result || 'Result', value: win ? heads : tails });
+        return { embeds: [embed], files: [file] };
+    }
+
+    if (initiator.id === opponent.id) {
+        return {
+            content: t.error || "You can't play against yourself!",
+            flags: MessageFlags.Ephemeral,
+        };
+    }
+
+    const embed = createEmbed({
+        title,
+        color: 0xf2ba00,
+        thumbnail: 'attachment://heads_tails.png',
+    }).addFields(
+        {
+            name: t.players || 'Players',
+            value: `${initiator.toString()} (${heads}) vs ${opponent.toString()} (${tails})`,
+        },
+        {
+            name: t.winner || 'Winner',
+            value: win ? `${initiator.toString()} (${heads})` : `${opponent.toString()} (${tails})`,
+        }
+    );
+    return { embeds: [embed], files: [file] };
+}
+
+const name = 'coinflip';
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName(name)
         .setDescription('Flip a coin')
-        .setDescriptionLocalizations(global.COMMAND_META[name].description)
-        .addUserOption(option =>
-            option
-                .setName("opponent")
-                .setDescription("The opponent you want to play against")
-                .setDescriptionLocalizations(global.COMMAND_META[name]["opponent.description"])
+        .setDescriptionLocalizations(Lang.getCommandMeta(name, 'description'))
+        .addUserOption((opt) =>
+            opt
+                .setName('opponent')
+                .setDescription('The opponent you want to play against')
+                .setDescriptionLocalizations(Lang.getCommandMeta(name, 'opponent.description'))
         ),
-    async execute(interaction) {
-        var initiator = interaction.user;
-        var opponent = interaction.options.getUser("opponent");
-
-        var boolean = Math.random() < 0.5;
-
-        var headsTailsImage = "src/assets/heads_tails.png";
-
-        if (!opponent) {
-            let embed = new EmbedBuilder()
-                .setTitle(interaction.translation.name)
-                .setColor(0xf2ba00)
-                .setThumbnail("attachment://heads_tails.png")
-                .addFields({ name: interaction.translation.result, value: boolean ? interaction.translation.heads : interaction.translation.tails })
-
-            await interaction.reply({ embeds: [embed], files: [headsTailsImage] });
-        } else {
-            if (initiator == opponent) return interaction.reply({ content: interaction.translation.error, ephemeral: true });
-
-            let embed = new EmbedBuilder()
-                .setTitle(interaction.translation.name)
-                .setColor(0xf2ba00)
-                .addFields(
-                    {
-                        name: interaction.translation.players,
-                        value: `${initiator.toString()} (${interaction.translation.heads}) vs ${opponent.toString()} (${interaction.translation.tails})`
-                    },
-                    {
-                        name: interaction.translation.winner,
-                        value: boolean ? `${initiator.toString()} (${interaction.translation.heads})` : `${opponent.toString()} (${interaction.translation.tails})`
-                    }
-                )
-                .setThumbnail("attachment://heads_tails.png")
-
-            await interaction.reply({ embeds: [embed], files: [headsTailsImage] });
+    help: {
+        name,
+        description: 'Lets you flip a coin',
+        permission: 'None',
+        category: 'Game',
+        usage: 'coinflip [@member]',
+    },
+    async execute(interaction, ctx) {
+        const opponent = interaction.options.getUser('opponent');
+        await interaction.reply(buildCoinflipPayload(interaction.user, opponent, ctx.translation));
+    },
+    async run(message, args, ctx) {
+        if (!args[0]) {
+            await message.reply(buildCoinflipPayload(message.author, null, ctx.translation));
+            return;
         }
+        const member = message.mentions.members.first() || (await resolveGuildMember(message.guild, args[0]));
+        if (!member) {
+            await message.reply(`${args[0]} is not a valid member!`);
+            return;
+        }
+        await message.reply(buildCoinflipPayload(message.author, member.user, ctx.translation));
     },
 };

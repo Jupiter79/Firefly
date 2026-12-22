@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: firefly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-firefly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-firefly_pg_password}
+      POSTGRES_DB: ${POSTGRES_DB:-firefly}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - firefly_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-firefly} -d ${POSTGRES_DB:-firefly}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  firefly_pgdata:
