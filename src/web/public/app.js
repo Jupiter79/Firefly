@@ -283,7 +283,7 @@ async function loadBroadcast() {
   ]);
   state.presets = presets;
   $('bcPreset').innerHTML = presets.map((p) => `<option value="${escapeHtml(p.slug)}">${escapeHtml(p.name)}</option>`).join('');
-  if (presets.length && !$('bcTitle').value) applyPreset(presets[0].slug);
+  updatePreview();
 
   $('bcHistoryTable').innerHTML = history.map((h) => `
     <tr>
@@ -312,7 +312,8 @@ function updateBroadcastProgress(st) {
   $('bcProgressWrap').classList.remove('hidden');
   const pct = st.total > 0 ? Math.round((st.processed / st.total) * 100) : 0;
   $('bcProgressFill').style.width = `${pct}%`;
-  $('bcProgressText').textContent = `${st.dryRun ? '[DRY RUN] ' : ''}${st.processed}/${st.total} (${pct}%) — Sent: ${st.sent}, Failed: ${st.failed}, Skipped: ${st.skipped}`;
+  const devInfo = st.dryRun ? ` | Dev Channel: ${st.devMessageSent ? 'Sent' : 'Failed'}` : '';
+  $('bcProgressText').textContent = `${st.dryRun ? '[DRY RUN] ' : ''}${st.processed}/${st.total} (${pct}%) — Sent: ${st.sent}, Failed: ${st.failed}, Skipped: ${st.skipped}${devInfo}`;
   $('btnBcCancel').classList.toggle('hidden', !st.running);
 }
 
@@ -449,7 +450,10 @@ $('btnGenTokens').addEventListener('click', async () => {
   toast('Generated 5 premium tokens!');
 });
 
-$('bcPreset').addEventListener('change', (e) => applyPreset(e.target.value));
+$('btnBcLoadPreset').addEventListener('click', () => {
+  applyPreset($('bcPreset').value);
+  toast('Preset loaded into composer.');
+});
 $('bcTarget').addEventListener('change', (e) => $('bcSingleFields').classList.toggle('hidden', e.target.value !== 'single'));
 ['bcTitle', 'bcMessage', 'bcColor', 'bcFooter'].forEach((id) => $(id).addEventListener('input', updatePreview));
 

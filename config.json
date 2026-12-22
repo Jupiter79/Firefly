@@ -17,6 +17,8 @@
   },
   "inviteURL": "https://discord.com/api/oauth2/authorize?client_id=912462229327187978&permissions=8&scope=bot%20applications.commands",
   "supportServerURL": "https://discord.gg/yd5fQWxUrC",
+  "supportGuildId": "787840495292383282",
+  "devChannelId": "1058490308788240484",
   "voteURL": "https://top.gg/bot/912462229327187978/vote",
   "premiumURL": "Please contact the owner of this bot to buy premium!",
   "privacyPolicyURL": "https://discord.com/privacy",

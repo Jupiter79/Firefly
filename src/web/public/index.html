@@ -165,7 +165,10 @@
             <h3><i class="fa-solid fa-pen-to-square"></i> Broadcast Composer</h3>
             <div class="form-row">
               <label>Preset</label>
-              <select id="bcPreset"></select>
+              <div class="toolbar" style="margin-bottom:0;">
+                <select id="bcPreset" style="flex:1;"></select>
+                <button type="button" class="btn btn-ghost" id="btnBcLoadPreset"><i class="fa-solid fa-file-import"></i> Load Preset</button>
+              </div>
             </div>
             <div class="form-row">
               <label>Target</label>
@@ -205,7 +208,7 @@
               </div>
             </div>
             <div class="form-row inline">
-              <label><input id="bcDryRun" type="checkbox" checked /> Dry Run (simulate only, do NOT send messages)</label>
+              <label><input id="bcDryRun" type="checkbox" checked /> Dry Run (sends only once to dev channel <code>1058490308788240484</code>, does NOT send to guilds)</label>
             </div>
             <div class="btn-row">
               <button class="btn btn-primary" id="btnBcSend"><i class="fa-solid fa-paper-plane"></i> Run Broadcast</button>

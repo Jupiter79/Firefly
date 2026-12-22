@@ -92,6 +92,8 @@ function createBroadcastService(client) {
             running: true,
             cancelled: false,
             dryRun: Boolean(dryRun),
+            devChannelId: client.config.devChannelId || client.config.test?.channelId || null,
+            devMessageSent: false,
             targetMode,
             title,
             total: targets.length,
@@ -113,6 +115,24 @@ function createBroadcastService(client) {
                     .setColor(/^#?[0-9a-f]{6}$/i.test(color) ? (color.startsWith('#') ? color : `#${color}`) : '#5865F2')
                     .setTimestamp();
                 if (footer) embed.setFooter({ text: String(footer).slice(0, 512) });
+
+                if (dryRun) {
+                    const devChId = client.config.devChannelId || client.config.test?.channelId;
+                    if (devChId) {
+                        try {
+                            const devCh = client.channels.cache.get(devChId) || (await client.channels.fetch(devChId));
+                            if (devCh?.isTextBased()) {
+                                const dryEmbed = EmbedBuilder.from(embed).setFooter({
+                                    text: `${footer || 'Firefly Bot'} • [DRY RUN -> Dev Channel]`,
+                                });
+                                await devCh.send({ embeds: [dryEmbed] });
+                                state.devMessageSent = true;
+                            }
+                        } catch (err) {
+                            state.lastError = `Dev channel (${devChId}): ${err.message}`;
+                        }
+                    }
+                }
 
                 for (const guild of targets) {
                     if (state.cancelled) break;

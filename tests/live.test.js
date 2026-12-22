@@ -220,8 +220,9 @@ async function run() {
         assert.equal(dryRes.status, 200);
         const dryJson = await dryRes.json();
         assert.equal(dryJson.broadcast.dryRun, true);
+        assert.equal(dryJson.broadcast.devMessageSent, true);
         assert.equal(dryJson.broadcast.total, client.guilds.cache.size);
-        record('Broadcast preset + Dry-Run (0 real messages sent)', true, `${dryJson.broadcast.total} guilds simulated`);
+        record('Broadcast preset + Dry-Run -> dev channel (0 guild messages sent)', true, `${dryJson.broadcast.total} guilds simulated`);
 
         // Cleanup messages in test channel
         const ids = [...new Set(sentToCleanup.map((m) => m.id))];
