@@ -46,6 +46,12 @@ async function handleAdminAction({ action, arg, ctx, user }) {
             const [targetId, ...reasonParts] = arg.split(/\s+/);
             const reason = reasonParts.join(' ') || 'Banned by admin command';
             const res = await ctx.db.bans.add(targetId, user.id, reason, false);
+            if (res.ok) {
+                await ctx.client.loggerService.logEvent(
+                    5,
+                    `[GlobalBan] ${user.tag} (${user.id}) banned ${targetId} — Reason: ${reason}`
+                );
+            }
             return res.ok ? `Banned \`${targetId}\` from bot usage.` : 'User is already banned!';
         }
         case 'unban': {
@@ -53,15 +59,23 @@ async function handleAdminAction({ action, arg, ctx, user }) {
             const ok = await ctx.db.bans.remove(arg, {
                 onlyNonPermanent: user.id !== ctx.config.owner && ctx.rank !== 'superadmin',
             });
+            if (ok) {
+                await ctx.client.loggerService.logEvent(
+                    5,
+                    `[GlobalUnban] ${user.tag} (${user.id}) unbanned ${arg}`
+                );
+            }
             return ok ? `Unbanned \`${arg}\`!` : 'User not found or ban is permanent.';
         }
         case 'restart':
+            await ctx.client.loggerService.logEvent(6, `[System] Bot restart requested by ${user.tag} (${user.id})`);
             setTimeout(() => process.exit(1), 500);
             return '♻ Bot is restarting now!';
         case 'shutdown':
             if (user.id !== ctx.config.owner && ctx.rank !== 'superadmin') {
                 return 'Only the owner/superadmin can shut down the bot!';
             }
+            await ctx.client.loggerService.logEvent(6, `[System] Bot shutdown requested by ${user.tag} (${user.id})`);
             setTimeout(() => ctx.client.shutdown().then(() => process.exit(0)), 500);
             return '⚠ Major shutdown has been initiated!';
         case 'test':

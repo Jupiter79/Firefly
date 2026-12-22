@@ -26,7 +26,7 @@ module.exports = {
 
         await client.loggerService.logEvent(
             6,
-            `(+) ${guild.name} (${guild.memberCount} members)`,
+            `(+) Joined server: ${guild.name} (${guild.id} | ${guild.memberCount} members | owner ${guild.ownerId})`,
             Date.now()
         );
         await client.statsService.recordGuildCount();

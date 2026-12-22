@@ -35,6 +35,11 @@ module.exports = {
         client.schedulerService.start();
         await client.reactionRolesService.loadAll();
 
+        await client.loggerService.logEvent(
+            6,
+            `[System] Bot started as ${client.user.tag} (${client.guilds.cache.size} guilds, ${client.commands.size} commands)`
+        );
+
         console.log(
             colors.green('Bot started successfully!\n') +
                 colors.red('Logged in as: ') +

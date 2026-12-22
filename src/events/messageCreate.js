@@ -7,18 +7,26 @@ module.exports = {
     name: Events.MessageCreate,
     async execute(message, client) {
         if (message.author.bot) return;
-        if (client.db.bans.isBanned(message.author.id)) return;
-
-        if (!message.inGuild()) {
-            const teamRow = client.db.team.find('user_id', message.author.id);
-            const rank = teamRow ? teamRow.rank : null;
-            if (!rank || rank === 'guest') {
+        if (client.db.bans.isBanned(message.author.id)) {
+            if (!message.inGuild()) {
                 await client.loggerService.logEvent(
-                    3,
-                    `${message.author.tag} > ${message.content || '[no content]'}`,
+                    4,
+                    `[DM][BANNED] ${message.author.tag} (${message.author.id}) > ${message.content || '[no content]'}`,
                     message.createdTimestamp
                 );
             }
+            return;
+        }
+
+        if (!message.inGuild()) {
+            const attList = [...(message.attachments?.values() || [])].map((a) => a.url);
+            const attText = attList.length > 0 ? ` [attachments: ${attList.join(', ')}]` : '';
+            const content = message.content || (attList.length > 0 ? '' : '[no content]');
+            await client.loggerService.logEvent(
+                3,
+                `[DM] ${message.author.tag} (${message.author.id}) > ${content}${attText}`,
+                message.createdTimestamp
+            );
             return;
         }
 

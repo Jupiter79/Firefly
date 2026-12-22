@@ -406,13 +406,23 @@ window.removeTeam = async (id) => {
   loadBansAndTeam();
 };
 
+const LOG_CODE_LABELS = {
+  1: 'CMD',
+  2: 'EVT',
+  3: 'DM',
+  4: 'ERR',
+  5: 'ADM',
+  6: 'SYS',
+};
+
 function appendLogs(entries) {
   const term = $('logTerminal');
   for (const e of entries) {
     const line = document.createElement('div');
     line.className = 'log-line';
     const time = new Date(e.timestamp).toLocaleTimeString();
-    line.innerHTML = `<span class="log-time">${time}</span><span class="log-code code-${e.code}">[${e.code}]</span>${escapeHtml(e.msg)}`;
+    const label = LOG_CODE_LABELS[e.code] || e.code;
+    line.innerHTML = `<span class="log-time">${time}</span><span class="log-code code-${e.code}">[${e.code} ${label}]</span>${escapeHtml(e.msg)}`;
     term.appendChild(line);
   }
   while (term.children.length > 400) term.removeChild(term.firstChild);

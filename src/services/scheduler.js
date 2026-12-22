@@ -14,15 +14,24 @@ function createSchedulerService(client) {
             // 1. Finalize due giveaways
             const dueGiveaways = await client.db.giveaways.listDue();
             for (const gw of dueGiveaways) {
-                await finishGiveaway(client, gw).catch((err) => {
+                const winners = await finishGiveaway(client, gw).catch((err) => {
                     console.error('[Scheduler] Giveaway end error:', err.message);
+                    return [];
                 });
+                await client.loggerService.logEvent(
+                    2,
+                    `[Giveaway] Ended "${gw.prize}" in guild ${gw.guild_id} (${winners.length} winner(s))`
+                );
             }
 
             // 2. Deliver due reminders
             const dueReminders = await client.db.reminders.listDue();
             for (const rem of dueReminders) {
                 await client.db.reminders.markSent(rem.id);
+                await client.loggerService.logEvent(
+                    2,
+                    `[Reminder] Delivered #${rem.id} to user ${rem.user_id}`
+                );
                 const embed = createEmbed({
                     title: '⏰ Reminder!',
                     description: rem.message,

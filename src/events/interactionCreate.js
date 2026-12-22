@@ -4,6 +4,33 @@ const { Events, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle } = r
 const { hasCommandPermission, safeReply } = require('../utils/discord');
 const Lang = require('../lang');
 
+function formatOptionValue(opt) {
+    if (opt.user) return `@${opt.user.tag} (${opt.user.id})`;
+    if (opt.channel) return `#${opt.channel.name || opt.channel.id} (${opt.channel.id})`;
+    if (opt.role) return `@${opt.role.name} (${opt.role.id})`;
+    if (opt.attachment) return `[file:${opt.attachment.name}]`;
+    const val = opt.value;
+    if (typeof val === 'string') return val.includes(' ') ? `"${val}"` : val;
+    return String(val);
+}
+
+function formatSlashCommand(interaction) {
+    const parts = [`/${interaction.commandName}`];
+    function walk(options) {
+        if (!Array.isArray(options)) return;
+        for (const opt of options) {
+            if (opt.type === 1 || opt.type === 2) {
+                parts.push(opt.name);
+                walk(opt.options);
+            } else {
+                parts.push(`${opt.name}:${formatOptionValue(opt)}`);
+            }
+        }
+    }
+    walk(interaction.options?.data);
+    return parts.join(' ');
+}
+
 module.exports = {
     name: Events.InteractionCreate,
     async execute(interaction, client) {
@@ -43,6 +70,11 @@ module.exports = {
             } else {
                 await interaction.message.edit({ components: [row] }).catch(() => null);
             }
+            await client.loggerService.logEvent(
+                2,
+                `[Giveaway] ${interaction.guild?.name || 'DM'} / #${interaction.channel?.name || interaction.channelId} @ ${interaction.user.tag} (${interaction.user.id}) ${res.joined ? 'entered' : 'left'} giveaway ${interaction.message.id} (${res.count} entries)`,
+                interaction.createdTimestamp
+            );
             await interaction.reply({
                 content: res.joined ? '🎉 You entered the giveaway! Good luck!' : 'You left the giveaway.',
                 flags: MessageFlags.Ephemeral,
@@ -52,6 +84,12 @@ module.exports = {
 
         if (!interaction.isChatInputCommand()) return;
 
+        const fullCmd = formatSlashCommand(interaction);
+        const logPrefix = interaction.inGuild()
+            ? `${interaction.guild.name} (${interaction.guild.id}) / #${interaction.channel?.name || interaction.channelId} @ ${interaction.user.tag} (${interaction.user.id})`
+            : `[DM] ${interaction.user.tag} (${interaction.user.id})`;
+        const logMsg = `${logPrefix} > ${fullCmd}`;
+
         const command = client.commands.get(interaction.commandName);
         if (!command) {
             console.error(`[Interaction] Unknown command: ${interaction.commandName}`);
@@ -59,6 +97,7 @@ module.exports = {
         }
 
         if (client.db.bans.isBanned(interaction.user.id)) {
+            await client.loggerService.logEvent(4, `[BANNED] ${logMsg}`, interaction.createdTimestamp);
             await safeReply(interaction, {
                 content: 'You are banned from using Firefly!',
                 flags: MessageFlags.Ephemeral,
@@ -89,14 +128,12 @@ module.exports = {
             ownerId: client.config.owner,
         });
 
-        const logMsg = interaction.inGuild()
-            ? `${interaction.guild.name} / #${interaction.channel?.name || interaction.channelId} @ ${interaction.user.tag} > /${interaction.commandName}`
-            : `${interaction.user.tag} > /${interaction.commandName}`;
-
         if (!allowed) {
-            if (!rank || rank === 'guest') {
-                await client.loggerService.logEvent(4, logMsg, interaction.createdTimestamp);
-            }
+            await client.loggerService.logEvent(
+                4,
+                `[DENIED] ${logMsg} (missing ${command.help?.permission})`,
+                interaction.createdTimestamp
+            );
             await safeReply(interaction, {
                 content: `You need to have the \`${command.help?.permission}\` permission to execute this command!`,
                 flags: MessageFlags.Ephemeral,
@@ -120,15 +157,18 @@ module.exports = {
         try {
             await command.execute(interaction, ctx);
             client.db.commandUsage.record(interaction.commandName, interaction.guildId, interaction.user.id, true).catch(() => null);
-            if (!rank || rank === 'guest') {
-                await client.loggerService.logEvent(
-                    interaction.inGuild() ? 1 : 3,
-                    logMsg,
-                    interaction.createdTimestamp
-                );
-            }
+            await client.loggerService.logEvent(
+                interaction.inGuild() ? 1 : 3,
+                logMsg,
+                interaction.createdTimestamp
+            );
         } catch (err) {
             console.error(`[SlashCommand Error] /${interaction.commandName}:`, err);
+            await client.loggerService.logEvent(
+                4,
+                `[ERROR] ${logMsg} — ${err.message}`,
+                interaction.createdTimestamp
+            );
             await safeReply(interaction, {
                 content: 'There was an error while executing this command!',
                 flags: MessageFlags.Ephemeral,

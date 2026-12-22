@@ -249,14 +249,24 @@ module.exports = (client) => {
                 dryRun: Boolean(dryRun),
                 initiatedBy: res.locals.discord_id,
             });
+            await client.loggerService.logEvent(
+                6,
+                `[Broadcast] Started (${dryRun ? 'DRY-RUN' : targetMode || 'single'}) "${title}" by ${res.locals.discord_id}`
+            );
             res.json({ status: 200, broadcast: status });
         } catch (err) {
             res.status(409).json({ error: err.message });
         }
     });
 
-    router.post('/broadcast/cancel', requireRank(1), (req, res) => {
+    router.post('/broadcast/cancel', requireRank(1), async (req, res) => {
         const cancelled = client.broadcastService.cancel();
+        if (cancelled) {
+            await client.loggerService.logEvent(
+                6,
+                `[Broadcast] Cancelled by ${res.locals.discord_id}`
+            );
+        }
         res.json({ status: 200, cancelled });
     });
 
@@ -270,6 +280,10 @@ module.exports = (client) => {
         if (!user_id || !reason) return res.status(400).json({ error: 'user_id and reason are required' });
         const result = await client.db.bans.add(String(user_id), res.locals.discord_id, String(reason), Boolean(permanent));
         if (!result.ok) return res.status(409).json({ error: 'User is already banned' });
+        await client.loggerService.logEvent(
+            5,
+            `[GlobalBan] ${res.locals.discord_id} banned ${user_id} (permanent=${Boolean(permanent)}) — ${reason}`
+        );
         res.json({ status: 200, ban: result.row });
     });
 
@@ -278,6 +292,10 @@ module.exports = (client) => {
             onlyNonPermanent: res.locals.rank !== 'superadmin',
         });
         if (!removed) return res.status(404).json({ error: 'Ban not found or requires superadmin' });
+        await client.loggerService.logEvent(
+            5,
+            `[GlobalUnban] ${res.locals.discord_id} unbanned ${req.params.user_id}`
+        );
         res.json({ status: 200 });
     });
 
@@ -294,11 +312,21 @@ module.exports = (client) => {
             return res.status(400).json({ error: 'Valid user_id and rank are required' });
         }
         const row = await client.db.team.upsert(String(user_id), String(note || ''), rank);
+        await client.loggerService.logEvent(
+            5,
+            `[Team] ${res.locals.discord_id} set ${user_id} rank=${rank}${note ? ` (${note})` : ''}`
+        );
         res.json({ status: 200, member: row });
     });
 
     router.delete('/team/:user_id', requireRank(1), async (req, res) => {
         const ok = await client.db.team.delete(req.params.user_id);
+        if (ok) {
+            await client.loggerService.logEvent(
+                5,
+                `[Team] ${res.locals.discord_id} removed ${req.params.user_id}`
+            );
+        }
         res.json({ status: ok ? 200 : 404 });
     });
 
@@ -310,6 +338,10 @@ module.exports = (client) => {
     router.post('/premium/tokens/generate', requireRank(1), async (req, res) => {
         const count = Math.min(25, Math.max(1, Number(req.body?.count || 5)));
         const tokens = await client.db.premium.generateTokens(count);
+        await client.loggerService.logEvent(
+            5,
+            `[Premium] ${res.locals.discord_id} generated ${tokens.length} token(s)`
+        );
         res.json({ status: 200, tokens });
     });
 
@@ -318,8 +350,9 @@ module.exports = (client) => {
         res.json(await client.db.log.listAll(200));
     });
 
-    router.post('/reload', requireRank(3), (req, res) => {
+    router.post('/reload', requireRank(3), async (req, res) => {
         const count = client.reloadCommands();
+        await client.loggerService.logEvent(6, `[Panel] ${res.locals.discord_id} reloaded ${count} commands`);
         res.json({ status: 200, msg: `Reloaded ${count} commands` });
     });
 
@@ -331,6 +364,7 @@ module.exports = (client) => {
         }
         await client.db.stats.add(client.guilds.cache.size);
         await client.db.reloadCache();
+        await client.loggerService.logEvent(6, `[Panel] ${res.locals.discord_id} synced ${client.guilds.cache.size} guilds (${added} new)`);
         res.json({ status: 200, msg: `Synced ${client.guilds.cache.size} live guilds (${added} new)` });
     });
 
@@ -340,10 +374,12 @@ module.exports = (client) => {
             .map((c) => c.data.toJSON());
         const rest = new REST({ version: '10' }).setToken(client.config.discord.token);
         const data = await rest.put(Routes.applicationCommands(client.config.discord.clientId), { body });
+        await client.loggerService.logEvent(6, `[Panel] ${res.locals.discord_id} deployed ${data.length} global slash commands`);
         res.json({ status: 200, msg: `Deployed ${data.length} global slash commands` });
     });
 
-    router.post('/restart', requireRank(1), (req, res) => {
+    router.post('/restart', requireRank(1), async (req, res) => {
+        await client.loggerService.logEvent(6, `[Panel] ${res.locals.discord_id} triggered bot restart`);
         res.json({ status: 200, msg: 'Restarting Firefly...' });
         setTimeout(() => process.exit(1), 400);
     });
