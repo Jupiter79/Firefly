@@ -1,55 +1,19 @@
-# Firefly
----
-## Installation
+# Firefly Bot v2
 
+Modern, production-grade Discord bot with **47 slash commands**, **PostgreSQL 17**, **29-language i18n**, `@napi-rs/canvas` graphics, **Premium perks**, and an **Admin-Only Analytics & Broadcast Dashboard**.
+
+## Quick Start
+```powershell
+npm.cmd install
+npm.cmd run db:init
+npm.cmd run commands:deploy
+npm.cmd start
 ```
-git clone https://github.com/Jupiter79/Firefly
-cd Firefly
-npm install
-```
+- **Admin Dashboard**: `http://localhost:8081` (auto-login on `localhost`; password login via `PANEL_ADMIN_PASSWORD` on LAN/remote).
+- **Tests**: `npm.cmd test` (PostgreSQL) & `npm.cmd run test:live` (live Discord + Admin Panel E2E).
 
----
-## Start bot
+## Production (`sergio@server:/home/Firefly`)
+- Managed by `systemd` (`firefly.service`) + PostgreSQL 17 (`docker compose`).
+- Automatic updates from `main` via `firefly-updater.timer` running `scripts/auto_update.sh`.
 
-```
-npm run start
-```
-
----
-## Slash Commands
-
-### Update Commands
-```
-npm run commands_update
-```
-
-### Reset/Delete Commands
-```
-npm run commands_delete
-```
-
----
-## Environmental Variables
-
-```
-# General
-OWNER=""
-
-# Discord
-CLIENT_ID=""
-BOT_TOKEN=""
-
-# Website
-WEB_SSL_PRIVKEY=""
-WEB_SSL_CERT=""
-
-# Github
-GITHUB_WEBHOOK_SECRET=""
-
-# Database
-DATABASE_URL=""
-
-# Logger
-LOGGER_GUILD=""
-LOGGER_CHANNEL=""
-```
+See [AGENTS.md](AGENTS.md) for architecture and mandatory rules.

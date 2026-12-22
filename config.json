@@ -1,0 +1,30 @@
+{
+  "note": "Only Sergio Huainigg is permitted to edit or modify the following content!",
+  "version": "2.2.0",
+  "discord": {
+    "clientId": "912462229327187978",
+    "presence": {
+      "name": "Firefly Bot | /help",
+      "type": "PLAYING"
+    }
+  },
+  "defaultPrefix": "$",
+  "owner": "448460011815960586",
+  "levelSystem": {
+    "levelConstant": 0.25,
+    "pointsPerMessage": 10,
+    "cooldownMs": 4000
+  },
+  "inviteURL": "https://discord.com/api/oauth2/authorize?client_id=912462229327187978&permissions=8&scope=bot%20applications.commands",
+  "supportServerURL": "https://discord.gg/yd5fQWxUrC",
+  "voteURL": "https://top.gg/bot/912462229327187978/vote",
+  "premiumURL": "Please contact the owner of this bot to buy premium!",
+  "privacyPolicyURL": "https://discord.com/privacy",
+  "tosURL": "https://discord.com/terms",
+  "apis": {
+    "hostio": "",
+    "openweather": "",
+    "topgg": "",
+    "watch2gether": ""
+  }
+}

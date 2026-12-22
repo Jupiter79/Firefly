@@ -1,6 +1,4 @@
-node_modules
+node_modules/
 .env
-package-lock.json
-src/database/migrations
-web_html
-.idea
+uploads-tmp/
+*.log

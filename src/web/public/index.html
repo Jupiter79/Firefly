@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Firefly Admin Dashboard</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <!-- Remote Login Overlay (hidden on localhost auto-login) -->
+  <div id="loginOverlay" class="login-overlay hidden">
+    <div class="login-card">
+      <div class="brand-badge">🔥 Firefly Admin</div>
+      <h2>Sign In</h2>
+      <p class="muted">Enter the admin password to access Firefly Control Panel.</p>
+      <form id="loginForm">
+        <input id="loginPassword" type="password" placeholder="Admin Password" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary full">Sign In</button>
+        <div id="loginError" class="error-text"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img id="botAvatar" class="bot-avatar" src="" alt="" />
+        <div>
+          <div class="brand-title">Firefly</div>
+          <div class="brand-sub" id="botTag">Connecting...</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="dashboard">📊 Dashboard</button>
+        <button class="nav-item" data-tab="guilds">🏰 Guilds &amp; Premium</button>
+        <button class="nav-item" data-tab="broadcast">📣 Mass Message</button>
+        <button class="nav-item" data-tab="logs">🖥️ Live Logs</button>
+        <button class="nav-item" data-tab="bans">🔨 Bans &amp; Team</button>
+        <button class="nav-item" data-tab="controls">⚙️ Bot Controls</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-dot"></div>
+        <span id="liveStatus">Live</span>
+        <span id="livePing" class="muted" style="margin-left:auto;">-- ms</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="pageTitle">Dashboard &amp; Analytics</h1>
+        <div class="topbar-meta">
+          <span class="pill" id="pillVersion">v2.2.0</span>
+          <span class="pill" id="pillCpu">CPU --%</span>
+          <span class="pill" id="pillRam">RAM --%</span>
+          <button class="btn btn-ghost btn-sm" id="btnRefresh">↻ Refresh</button>
+        </div>
+      </header>
+
+      <!-- TAB: DASHBOARD -->
+      <section id="tab-dashboard" class="tab active">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Guilds</div><div class="kpi-val" id="kpiGuilds">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Members</div><div class="kpi-val" id="kpiMembers">-</div></div>
+          <div class="kpi-card accent-amber"><div class="kpi-label">Premium Guilds</div><div class="kpi-val" id="kpiPremium">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Commands (24h)</div><div class="kpi-val" id="kpiCmd24">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Commands (7d)</div><div class="kpi-val" id="kpiCmd7">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Commands (Total)</div><div class="kpi-val" id="kpiCmdTotal">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Active Giveaways</div><div class="kpi-val" id="kpiGiveaways">-</div></div>
+          <div class="kpi-card"><div class="kpi-label">Uptime</div><div class="kpi-val sm" id="kpiUptime">-</div></div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <h3>Guild Growth</h3>
+            <canvas id="chartGrowth" height="140"></canvas>
+          </div>
+          <div class="card">
+            <h3>Daily Commands (Last 14 Days)</h3>
+            <canvas id="chartDaily" height="140"></canvas>
+          </div>
+          <div class="card">
+            <h3>Top 10 Commands</h3>
+            <canvas id="chartTopCmd" height="160"></canvas>
+          </div>
+          <div class="card">
+            <h3>Server Size Distribution</h3>
+            <canvas id="chartSizes" height="160"></canvas>
+          </div>
+          <div class="card">
+            <h3>Languages (Top 10)</h3>
+            <canvas id="chartLangs" height="160"></canvas>
+          </div>
+          <div class="card">
+            <h3>Administrator Permission Ratio</h3>
+            <canvas id="chartAdmin" height="160"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: GUILDS & PREMIUM -->
+      <section id="tab-guilds" class="tab">
+        <div class="card">
+          <div class="toolbar">
+            <input id="guildSearch" type="text" placeholder="Search guilds by name, ID, or owner..." />
+            <select id="guildFilter">
+              <option value="all">All Guilds</option>
+              <option value="premium">Premium Only</option>
+              <option value="free">Free Only</option>
+            </select>
+            <button class="btn btn-primary" id="btnGenTokens">💎 Generate 5 Tokens</button>
+          </div>
+          <div id="tokenBox" class="token-box hidden"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Guild</th>
+                  <th>ID</th>
+                  <th>Members</th>
+                  <th>Lang</th>
+                  <th>Admin</th>
+                  <th>Premium</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="guildsTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MASS MESSAGE -->
+      <section id="tab-broadcast" class="tab">
+        <div class="split-grid">
+          <div class="card">
+            <h3>Composer</h3>
+            <div class="form-row">
+              <label>Preset</label>
+              <select id="bcPreset"></select>
+            </div>
+            <div class="form-row">
+              <label>Target</label>
+              <select id="bcTarget">
+                <option value="single">Single Guild (Test)</option>
+                <option value="all">All Guilds</option>
+                <option value="non_premium">Non-Premium Guilds Only</option>
+                <option value="premium">Premium Guilds Only</option>
+              </select>
+            </div>
+            <div id="bcSingleFields" class="two-col">
+              <div class="form-row">
+                <label>Test Guild ID</label>
+                <input id="bcGuildId" type="text" placeholder="787840495292383282" />
+              </div>
+              <div class="form-row">
+                <label>Channel ID (optional)</label>
+                <input id="bcChannelId" type="text" placeholder="1058490308788240484" />
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Embed Title</label>
+              <input id="bcTitle" type="text" placeholder="Announcement title" />
+            </div>
+            <div class="form-row">
+              <label>Message (supports Markdown &amp; {{supportURL}})</label>
+              <textarea id="bcMessage" rows="9"></textarea>
+            </div>
+            <div class="two-col">
+              <div class="form-row">
+                <label>Embed Color</label>
+                <input id="bcColor" type="color" value="#F59E0B" />
+              </div>
+              <div class="form-row">
+                <label>Footer</label>
+                <input id="bcFooter" type="text" value="Firefly Bot" />
+              </div>
+            </div>
+            <div class="form-row inline">
+              <label><input id="bcDryRun" type="checkbox" checked /> Dry Run (simulate only, do NOT send messages)</label>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnBcSend">🚀 Run Broadcast</button>
+              <button class="btn btn-danger hidden" id="btnBcCancel">Stop</button>
+              <button class="btn btn-ghost" id="btnBcSavePreset">💾 Save as Preset</button>
+            </div>
+
+            <div id="bcProgressWrap" class="progress-wrap hidden">
+              <div class="progress-bar"><div id="bcProgressFill" class="progress-fill"></div></div>
+              <div id="bcProgressText" class="muted"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Live Discord Preview</h3>
+            <div class="discord-preview" id="bcPreview">
+              <div class="dp-stripe" id="dpStripe"></div>
+              <div class="dp-body">
+                <div class="dp-title" id="dpTitle">Title preview</div>
+                <div class="dp-desc" id="dpDesc">Message preview...</div>
+                <div class="dp-footer" id="dpFooter">Firefly Bot</div>
+              </div>
+            </div>
+            <h3 style="margin-top:24px;">Broadcast History</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Title</th><th>Target</th><th>Sent / Fail / Skip</th></tr></thead>
+                <tbody id="bcHistoryTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LIVE LOGS -->
+      <section id="tab-logs" class="tab">
+        <div class="card">
+          <div class="toolbar">
+            <h3 style="margin:0;">Real-Time Log Stream</h3>
+            <button class="btn btn-ghost btn-sm" id="btnClearLogs">Clear View</button>
+          </div>
+          <div id="logTerminal" class="terminal"></div>
+        </div>
+      </section>
+
+      <!-- TAB: BANS & TEAM -->
+      <section id="tab-bans" class="tab">
+        <div class="split-grid">
+          <div class="card">
+            <h3>Global Bot Bans</h3>
+            <form id="banForm" class="toolbar">
+              <input id="banUserId" type="text" placeholder="User ID" required />
+              <input id="banReason" type="text" placeholder="Reason" required />
+              <label class="inline"><input id="banPerm" type="checkbox" /> Perm</label>
+              <button class="btn btn-danger btn-sm" type="submit">Ban</button>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>User ID</th><th>Reason</th><th>Perm</th><th></th></tr></thead>
+                <tbody id="bansTable"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Team &amp; Admins</h3>
+            <form id="teamForm" class="toolbar">
+              <input id="teamUserId" type="text" placeholder="User ID" required />
+              <input id="teamNote" type="text" placeholder="Name / Note" />
+              <select id="teamRank">
+                <option value="mod">mod</option>
+                <option value="coadmin">coadmin</option>
+                <option value="admin">admin</option>
+                <option value="superadmin">superadmin</option>
+              </select>
+              <button class="btn btn-primary btn-sm" type="submit">Save</button>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>User ID</th><th>Note</th><th>Rank</th><th></th></tr></thead>
+                <tbody id="teamTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: BOT CONTROLS -->
+      <section id="tab-controls" class="tab">
+        <div class="controls-grid">
+          <div class="card">
+            <h3>Reload Commands</h3>
+            <p class="muted">Hot-reloads all command files from disk without disconnecting.</p>
+            <button class="btn btn-primary" data-action="/api/reload">↻ Reload Commands</button>
+          </div>
+          <div class="card">
+            <h3>Sync Live Guilds</h3>
+            <p class="muted">Ensures all active Discord guilds are registered in PostgreSQL and records stats.</p>
+            <button class="btn btn-primary" data-action="/api/sync-db">🔄 Sync Guilds to DB</button>
+          </div>
+          <div class="card">
+            <h3>Deploy Global Slash Commands</h3>
+            <p class="muted">Replaces global Discord slash commands with current definitions.</p>
+            <button class="btn btn-amber" data-action="/api/deploy-commands">🚀 Deploy Global Commands</button>
+          </div>
+          <div class="card">
+            <h3>Restart Bot Process</h3>
+            <p class="muted">Exits cleanly so systemd/process manager restarts Firefly automatically.</p>
+            <button class="btn btn-danger" data-action="/api/restart">⏻ Restart Bot</button>
+          </div>
+        </div>
+        <div id="controlOutput" class="card muted" style="margin-top:16px;">Ready.</div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

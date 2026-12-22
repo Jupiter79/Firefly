@@ -1,35 +1,52 @@
-const {SlashCommandBuilder} = require('discord.js');
+'use strict';
 
-const name = "avatar";
+const { SlashCommandBuilder } = require('discord.js');
+
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName(name)
-        .setDescription('Show the avatar of an user')
-        .setDescriptionLocalizations(global.COMMAND_META[name].description)
-        .addUserOption(option =>
-            option
-                .setName("target")
-                .setDescription("The user which you want to show the avatar of")
-                .setDescriptionLocalizations(global.COMMAND_META[name].target)
+        .setName('avatar')
+        .setDescription('Shows you the avatar of someone')
+        .addUserOption((opt) =>
+            opt
+                .setName('target')
+                .setDescription('The user whose avatar you want to view')
                 .setRequired(true)
         )
-        .addStringOption(option =>
-            option
-                .setName("extension")
-                .setDescription("The file format you want to have the avatar in")
-                .setDescriptionLocalizations(global.COMMAND_META[name]["extension.description"])
+        .addStringOption((opt) =>
+            opt
+                .setName('extension')
+                .setDescription('The format in which you want to show the avatar')
                 .addChoices(
-                    {name: "PNG", value: "jpg"},
-                    {name: "JPG", value: "jpg"},
-                    {name: "GIF", value: "gif"},
-                    {name: "WEBP", value: "webp"},
-                    {name: "JPEG", value: "jpeg"}
+                    { name: 'PNG', value: 'png' },
+                    { name: 'JPG', value: 'jpg' },
+                    { name: 'GIF', value: 'gif' },
+                    { name: 'WEBP', value: 'webp' },
+                    { name: 'JPEG', value: 'jpeg' }
                 )
         ),
+    help: {
+        name: 'avatar',
+        description: 'Sends the avatar-url of the given user',
+        permission: 'None',
+        category: 'Fun',
+        usage: 'avatar <@member>',
+    },
     async execute(interaction) {
-        let extension = interaction.options.getString("extension") ?? "png";
-        var avatarURL = interaction.options.getUser("target").displayAvatarURL({size: 2048, extension: extension});
-
-        await interaction.reply(avatarURL);
+        const user = interaction.options.getUser('target', true);
+        const extension = interaction.options.getString('extension') || 'png';
+        const url = user.displayAvatarURL({ size: 2048, extension });
+        await interaction.reply(url);
+    },
+    async run(message, args) {
+        if (!args[0]) {
+            await message.reply('You have to mention a user!');
+            return;
+        }
+        const user = message.mentions.users.first();
+        if (!user) {
+            await message.reply('You need to mention a member!');
+            return;
+        }
+        await message.reply(user.displayAvatarURL({ size: 4096, extension: 'png' }));
     },
 };

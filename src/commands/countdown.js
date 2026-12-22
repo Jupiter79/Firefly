@@ -1,114 +1,127 @@
-var getTimeUntil = (date) => {
-    var today = new Date();
-    if (!(today.getDate() == date.getDate() && today.getMonth() == date.getMonth())) {
+'use strict';
 
-        var diff = date.getTime() - today.getTime();
-        if (diff <= 0) return false;
+const { SlashCommandBuilder } = require('discord.js');
+const { createEmbed } = require('../utils/discord');
 
-        var yearsR = diff % (1000 * 60 * 60 * 24 * 365)
-        var years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365))
+function getTimeUntil(date) {
+    const today = new Date();
+    if (today.getDate() === date.getDate() && today.getMonth() === date.getMonth() && today.getFullYear() === date.getFullYear()) {
+        return [null, `${today.getDate()}.${today.getMonth() + 1}.${today.getFullYear()}`];
+    }
 
-        var monthsR = yearsR % (1000 * 60 * 60 * 24 * 30)
-        var months = Math.floor(yearsR / (1000 * 60 * 60 * 24 * 30))
+    const diff = date.getTime() - today.getTime();
+    if (diff <= 0) return false;
 
-        var daysR = monthsR % (1000 * 60 * 60 * 24)
-        var days = Math.floor(monthsR / (1000 * 60 * 60 * 24))
+    const yearsR = diff % (1000 * 60 * 60 * 24 * 365);
+    const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365));
+    const monthsR = yearsR % (1000 * 60 * 60 * 24 * 30);
+    const months = Math.floor(yearsR / (1000 * 60 * 60 * 24 * 30));
+    const daysR = monthsR % (1000 * 60 * 60 * 24);
+    const days = Math.floor(monthsR / (1000 * 60 * 60 * 24));
+    const hoursR = daysR % (1000 * 60 * 60);
+    const hours = Math.floor(daysR / (1000 * 60 * 60));
+    const minutesR = hoursR % (1000 * 60);
+    const minutes = Math.floor(hoursR / (1000 * 60));
+    const seconds = Math.round(minutesR / 1000);
 
-        var hoursR = daysR % (1000 * 60 * 60)
-        var hours = Math.floor(daysR / (1000 * 60 * 60))
+    const parts = Object.entries({ Year: years, Month: months, Day: days, Hour: hours, Minute: minutes, Second: seconds })
+        .filter(([, v]) => v !== 0)
+        .map(([k, v]) => (v > 1 ? `${v} ${k}s` : `${v} ${k}`));
 
-        var minutesR = hoursR % (1000 * 60)
-        var minutes = Math.floor(hoursR / (1000 * 60))
-
-        var seconds = Math.round(minutesR / 1000)
-
-
-        var values = { Year: years, Month: months, Day: days, Hour: hours, Minute: minutes, Second: seconds }
-        values = Object.entries(values).filter(x => x[1] != 0).map(entry => {
-            const [key, value] = entry;
-
-            if (value > 1) {
-                return `${value} ${key}s`;
-            } else {
-                return `${value} ${key}`
-            }
-        })
-
-        return [values, `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`];
-    } else return [null, `${today.getDate()}.${today.getMonth() + 1}.${today.getFullYear()}`];
+    return [parts, `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`];
 }
 
-var getNext = (day, month) => {
-    month -= 1
-
-    var now = new Date();
-
-    if (new Date(now.getFullYear(), month, day).getTime() < now.getTime()) now.setFullYear(now.getFullYear() + 1);
-    return new Date(now.getFullYear(), month, day)
+function getNext(day, month) {
+    const now = new Date();
+    const target = new Date(now.getFullYear(), month - 1, day);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (target.getTime() < todayStart.getTime()) {
+        target.setFullYear(now.getFullYear() + 1);
+    }
+    return target;
 }
 
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+function buildCountdownPayload(dateStr, prefix) {
+    if (dateStr) {
+        const parts = dateStr.split('.');
+        if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) {
+            return { content: 'Invalid date entered! Please use the following format: `DD.MM.YYYY`' };
+        }
+        const day = Number(parts[0]);
+        const month = Number(parts[1]);
+        const year = Number(parts[2]);
+        const target = new Date(year, month - 1, day);
+        if (
+            Number.isNaN(target.getTime()) ||
+            target.getFullYear() !== year ||
+            target.getMonth() !== month - 1 ||
+            target.getDate() !== day
+        ) {
+            return { content: 'Invalid date entered! Please use the following format: `DD.MM.YYYY`' };
+        }
 
-const name = "countdown";
+        const result = getTimeUntil(target);
+        if (result === false) {
+            return { content: 'Please enter a date in the future' };
+        }
+
+        const embed = createEmbed({
+            title: 'Countdown',
+            color: 0xffffff,
+            timestamp: true,
+        }).addFields(
+            { name: 'Defined date', value: `\`${result[1]}\`` },
+            { name: 'Time', value: result[0] ? `\`${result[0].join(', ')}\`` : '`Today`' }
+        );
+        return { embeds: [embed] };
+    }
+
+    const dates = [
+        ['🎄 Christmas', getNext(24, 12)],
+        ['🎆 New Year', getNext(1, 1)],
+        ["💝 Valentine's day", getNext(14, 2)],
+        ['<:Cliffford:787949474143141888> Cliffford Birthday', getNext(28, 3)],
+    ];
+
+    const embed = createEmbed({
+        title: 'Default Countdowns',
+        color: 0xffffff,
+        timestamp: true,
+        footer: { text: `You can define your own date with ${prefix}countdown <DD.MM.YYYY (future)>` },
+    });
+
+    dates
+        .sort((a, b) => a[1].getTime() - b[1].getTime())
+        .forEach(([label, d]) => {
+            const time = getTimeUntil(d);
+            embed.addFields({
+                name: `${label} (${time[1]})`,
+                value: time[0] ? `\`${time[0].join(', ')}\`` : '`Today`',
+            });
+        });
+
+    return { embeds: [embed] };
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName(name)
-        .setDescription('Shows you the remaining time till specific dates')
-        .setDescriptionLocalizations(global.COMMAND_META[name].description)
-        .addStringOption(option =>
-            option
-                .setName("date")
-                .setDescription("The date you want to show the remaining time of")
-                .setDescriptionLocalizations(global.COMMAND_META[name]["date.description"])
+        .setName('countdown')
+        .setDescription('Shows the remaining time until a specific date')
+        .addStringOption((opt) =>
+            opt.setName('date').setDescription('Date in format DD.MM.YYYY')
         ),
-    async execute(interaction) {
-        var inputDate = interaction.options.getString("date")?.split(".");
-
-        if (inputDate) {
-            var date = new Date(inputDate[2], inputDate[1] - 1, inputDate[0]);
-
-            if (!(date instanceof Date && !isNaN(date))) return await interaction.reply({ content: interaction.translation.invalid_date, ephemeral: true })
-
-            date = getTimeUntil(date);
-
-            if (date == false) return await interaction.reply({ content: interaction.translation.error_future, ephemeral: true });
-
-            let embed = new EmbedBuilder()
-                .setTitle("Countdown")
-                .setColor(0xffffff)
-                .setTimestamp()
-                .addFields(
-                    { name: interaction.translation.defined_date, value: `\`${date[1]}\`` },
-                    { name: interaction.translation.remaining_time, value: `\`${date[0].join(", ")}\`` }
-                )
-
-            await interaction.reply({ embeds: [embed] });
-        } else {
-            var dates = [
-                [interaction.translation.events.christmas, getNext(24, 12)],
-                [interaction.translation.events.newyear, getNext(1, 1)],
-                [interaction.translation.events.valentine, getNext(14, 2)],
-                [interaction.translation.events.birthday_firefly, getNext(13, 11)]
-            ];
-
-            let embed = new EmbedBuilder()
-                .setTitle(interaction.translation.default_countdowns)
-                .setColor(0xffffff)
-                .setTimestamp()
-
-            dates.sort((a, b) => {
-                var today = new Date();
-                if (a[1].getDate() == today.getDate() && a[1].getMonth() == today.getMonth()) return -Infinity;
-                if (b[1].getDate() == today.getDate() && b[1].getMonth() == today.getMonth()) return Infinity;
-                return a[1].getTime() - b[1].getTime()
-            }).forEach(date => {
-                var time = getTimeUntil(date[1]);
-                if (time[0] != null) {
-                    embed.addFields({ name: `${date[0]} (${time[1]})`, value: `\`${time[0].join(", ")}\`` })
-                } else embed.addFields({ name: `${date[0]} (${time[1]})`, value: interaction.translation.today });
-            })
-
-            await interaction.reply({ embeds: [embed] });
-        }
+    help: {
+        name: 'countdown',
+        description: 'Sends the time left until the default-dates or your defined date',
+        permission: 'None',
+        category: 'Fun',
+        usage: 'countdown <date e.g. 5.5.2030>',
+    },
+    async execute(interaction, ctx) {
+        const dateStr = interaction.options.getString('date');
+        await interaction.reply(buildCountdownPayload(dateStr, ctx.prefix));
+    },
+    async run(message, args, ctx) {
+        await message.reply(buildCountdownPayload(args[0] || null, ctx.prefix));
     },
 };
