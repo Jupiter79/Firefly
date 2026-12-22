@@ -202,7 +202,7 @@ async function run() {
         const comeback = presets.find((p) => p.slug === 'comeback-free-premium');
         assert.ok(comeback, 'Comeback preset missing');
         assert.ok(comeback.message.includes('#free-premium'));
-        assert.ok(comeback.message.includes('3 screenshots'));
+        assert.ok(comeback.message.includes('3 server names'));
 
         const dryRes = await fetch(`${panelUrl}/api/broadcast/send`, {
             method: 'POST',
