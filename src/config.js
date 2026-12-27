@@ -42,6 +42,7 @@ const config = {
         hostio: process.env.HOSTIO_API_KEY || raw.apis.hostio,
         openweather: process.env.OPENWEATHER_API_KEY || raw.apis.openweather,
         topgg: process.env.TOPGG_WEBHOOK_SECRET || raw.apis.topgg,
+        topggApiToken: process.env.TOPGG_API_TOKEN || process.env.TOPGG_TOKEN || raw.apis.topggApiToken || '',
         watch2gether: process.env.WATCH2GETHER_API_KEY || raw.apis.watch2gether,
     },
     test: {

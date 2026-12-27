@@ -1,5 +1,7 @@
 'use strict';
 
+process.env.DISABLE_TOPGG_POST = '1';
+
 const assert = require('node:assert/strict');
 const { Events } = require('discord.js');
 const { createBot } = require('../src/main');
