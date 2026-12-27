@@ -13,6 +13,7 @@
     "db:import": "node scripts/import_mysql_backup.js",
     "db:sync": "node scripts/sync_live_db.js",
     "db:scan-once": "node scripts/scan_guilds_once.js",
+    "topgg:sync": "node scripts/sync_topgg.js",
     "test": "node tests/db.test.js",
     "test:live": "node tests/live.test.js"
   },
